@@ -1810,52 +1810,42 @@ export async function getBanners(activeOnly: boolean = false): Promise<Banner[]>
     return []
   }
 
+  const mapBanner = (docSnap: { id: string; data: () => any }): Banner => {
+    const data = docSnap.data()
+    return {
+      ...data,
+      id: docSnap.id,
+      createdAt: toDate(data.createdAt),
+      updatedAt: toDate(data.updatedAt),
+    } as Banner
+  }
+
+  // Public (signed-out) users can only read active banners via security rules.
+  // Prefer a rule-compatible active query; sort client-side if the composite index is missing.
+  const fetchActiveBanners = async (): Promise<Banner[]> => {
+    try {
+      const snapshot = await getDocs(
+        query(collection(db, 'banners'), where('isActive', '==', true), orderBy('order', 'asc'))
+      )
+      return snapshot.docs.map(mapBanner)
+    } catch (error: any) {
+      if (error?.code !== 'failed-precondition') throw error
+      console.warn('Composite index not ready for banners, using active-only fallback')
+      const snapshot = await getDocs(
+        query(collection(db, 'banners'), where('isActive', '==', true))
+      )
+      return snapshot.docs.map(mapBanner).sort((a, b) => a.order - b.order)
+    }
+  }
+
   try {
-    let q
     if (activeOnly) {
-      q = query(
-        collection(db, 'banners'),
-        where('isActive', '==', true),
-        orderBy('order', 'asc')
-      )
-    } else {
-      q = query(
-        collection(db, 'banners'),
-        orderBy('order', 'asc')
-      )
+      return await fetchActiveBanners()
     }
-    const snapshot = await getDocs(q)
-    return snapshot.docs.map((docSnap) => {
-      const data = docSnap.data()
-      return {
-        ...data,
-        id: docSnap.id,
-        createdAt: toDate(data.createdAt),
-        updatedAt: toDate(data.updatedAt),
-      } as Banner
-    })
+
+    const snapshot = await getDocs(query(collection(db, 'banners'), orderBy('order', 'asc')))
+    return snapshot.docs.map(mapBanner)
   } catch (error: any) {
-    // Fallback if composite index not ready
-    if (error?.code === 'failed-precondition') {
-      console.warn('Composite index not ready for banners, using fallback')
-      try {
-        const snapshot = await getDocs(collection(db, 'banners'))
-        const banners = snapshot.docs.map((docSnap) => {
-          const data = docSnap.data()
-          return {
-            ...data,
-            id: docSnap.id,
-            createdAt: toDate(data.createdAt),
-            updatedAt: toDate(data.updatedAt),
-          } as Banner
-        })
-        const filtered = activeOnly ? banners.filter(b => b.isActive) : banners
-        return filtered.sort((a, b) => a.order - b.order)
-      } catch (fallbackError: any) {
-        console.error('Error in fallback banner query:', fallbackError)
-        return []
-      }
-    }
     console.error('Error fetching banners:', error)
     return []
   }
