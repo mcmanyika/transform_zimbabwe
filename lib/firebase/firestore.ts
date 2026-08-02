@@ -1809,6 +1809,7 @@ export async function getBanners(activeOnly: boolean = false): Promise<Banner[]>
     console.warn('Firestore not initialized')
     return []
   }
+  const firestore = db
 
   const mapBanner = (docSnap: { id: string; data: () => any }): Banner => {
     const data = docSnap.data()
@@ -1825,14 +1826,14 @@ export async function getBanners(activeOnly: boolean = false): Promise<Banner[]>
   const fetchActiveBanners = async (): Promise<Banner[]> => {
     try {
       const snapshot = await getDocs(
-        query(collection(db, 'banners'), where('isActive', '==', true), orderBy('order', 'asc'))
+        query(collection(firestore, 'banners'), where('isActive', '==', true), orderBy('order', 'asc'))
       )
       return snapshot.docs.map(mapBanner)
     } catch (error: any) {
       if (error?.code !== 'failed-precondition') throw error
       console.warn('Composite index not ready for banners, using active-only fallback')
       const snapshot = await getDocs(
-        query(collection(db, 'banners'), where('isActive', '==', true))
+        query(collection(firestore, 'banners'), where('isActive', '==', true))
       )
       return snapshot.docs.map(mapBanner).sort((a, b) => a.order - b.order)
     }
@@ -1843,7 +1844,7 @@ export async function getBanners(activeOnly: boolean = false): Promise<Banner[]>
       return await fetchActiveBanners()
     }
 
-    const snapshot = await getDocs(query(collection(db, 'banners'), orderBy('order', 'asc')))
+    const snapshot = await getDocs(query(collection(firestore, 'banners'), orderBy('order', 'asc')))
     return snapshot.docs.map(mapBanner)
   } catch (error: any) {
     console.error('Error fetching banners:', error)

@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { getBanners } from '@/lib/firebase/firestore';
-const FALLBACK_IMAGES = ['/images/banner.png'];
 
 export default function HeroSection() {
   const [scrollY, setScrollY] = useState(0);
   const [currentBgImage, setCurrentBgImage] = useState(0);
   const [heroInView, setHeroInView] = useState(true);
-  const [backgroundImages, setBackgroundImages] = useState<string[]>(FALLBACK_IMAGES);
+  const [backgroundImages, setBackgroundImages] = useState<string[]>([]);
   const [imagesReady, setImagesReady] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
   const heroRef = useRef<HTMLElement>(null);
@@ -46,18 +45,17 @@ export default function HeroSection() {
     const fetchBanners = async () => {
       try {
         const banners = await getBanners(true); // active only
-        if (banners.length > 0) {
-          const urls = banners.map(b => b.imageUrl);
-          if (mounted) {
-            setBackgroundImages(urls);
-          }
-          preloadImages(urls);
-        } else {
-          preloadImages(FALLBACK_IMAGES);
+        const urls = banners.map((b) => b.imageUrl).filter(Boolean);
+        if (mounted) {
+          setBackgroundImages(urls);
         }
+        preloadImages(urls);
       } catch (err) {
         console.error('Error fetching banners:', err);
-        preloadImages(FALLBACK_IMAGES);
+        if (mounted) {
+          setBackgroundImages([]);
+          setImagesReady(true);
+        }
       }
     };
     fetchBanners();
@@ -100,6 +98,8 @@ export default function HeroSection() {
 
   // Auto-rotate background images
   useEffect(() => {
+    if (backgroundImages.length <= 1) return;
+
     const interval = setInterval(() => {
       setCurrentBgImage((prev) => (prev + 1) % backgroundImages.length);
     }, 12000); // Change background every 12 seconds
@@ -177,4 +177,3 @@ export default function HeroSection() {
     </section>
   );
 }
-
