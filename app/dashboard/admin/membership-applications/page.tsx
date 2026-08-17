@@ -53,35 +53,14 @@ const CASH_PAYMENT_PLANS = [
   { id: 'professional', label: 'Professional Associations', amount: 250, period: 'yearly' as const },
 ]
 
-const DEFAULT_MEMBERSHIP_EMAIL_SUBJECT = 'Your DCP Membership Application – Next Step'
-const DEFAULT_MEMBERSHIP_EMAIL_BODY = `Thank you for submitting your membership application to the Defend the Constitution Platform (DCP). We sincerely appreciate your commitment to defending Zimbabwe's Constitution and strengthening citizen participation.
+const DEFAULT_MEMBERSHIP_EMAIL_SUBJECT = 'Welcome — your DCP membership application has been received'
+const DEFAULT_MEMBERSHIP_EMAIL_BODY = `Thank you for applying to join the Defend the Constitution Platform. We are glad you are here.
 
-We are pleased to inform you that your application has been received. The next step to activate your membership is your solidarity contribution.
+Your application has been received. You are now among citizens who share a simple conviction: Zimbabwe must be governed according to its Constitution.
 
-Individual Membership (Annual):
-- General Citizens — USD 5/year
-- Students / Youth — USD 2/year
-- Diaspora Citizens — USD 5/month or USD 60/year
-- Workers / Informal Traders — USD 3/year (flexible)
-- Liberation War Veterans — Voluntary / Waived
-- Unwaged / Vulnerable Persons — Voluntary / Waived
+We are honoured to walk this path with you.
 
-Institutional / Organisational Membership (Annual):
-- Small Community-Based Organisations — USD 25
-- Local Trade Unions / Faith-Based Bodies — USD 50
-- Professional Associations — USD 250
-- National Civic Organisations & Political Parties — USD 300
-
-This solidarity contribution supports our civic education, mobilisation, petition outreach, and constitutional defence work across Zimbabwe.
-
-Once your solidarity contribution is received, your membership will be formally activated, and you will begin receiving updates, invitations, and opportunities to actively participate in DCP initiatives.
-
-You can complete your solidarity contribution by visiting:
-www.dcpzim.com
-
-Thank you for standing with us in defence of the Constitution and the future of Zimbabwe. For inquiries, please do not hesitate to contact us.
-
-Note: For EcoCash contributions, you may send to 0774754506 (Jacob Chengedzeni).`
+Feel free to reach out to me anytime if you need any information, have questions, or need clarification on anything.`
 
 export default function AdminMembershipApplicationsPage() {
   const { userProfile } = useAuth()

@@ -283,7 +283,7 @@ function PartyLandingContent() {
                     </g>
                   </svg>
                 </span>
-                <span>Call Us: +1 832 786 0457</span>
+                <span>Call Us: +1 469-799-2071</span>
               </p>
               <div className="flex items-center gap-3">
                 <a href="https://x.com/DCPlatform25" target="_blank" rel="noopener noreferrer" className="text-blue-100 hover:text-white" aria-label="X">
@@ -532,7 +532,7 @@ function PartyLandingContent() {
           <div className="mt-8 grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div><p className="font-bold">WORKING HOURS</p><p className="text-blue-100">Mon - Sat 8.00 - 18.00</p></div>
             <div><p className="font-bold">LOCATION</p><p className="text-blue-100">Harare, Zimbabwe</p></div>
-            <div><p className="font-bold">CALL US:</p><p className="text-blue-100">+1 832 786 0457</p></div>
+            <div><p className="font-bold">CALL US:</p><p className="text-blue-100">+1 469-799-2071</p></div>
             <div><p className="font-bold">EMAIL</p><p className="text-blue-100">office@ntazim.com</p></div>
           </div>
 
