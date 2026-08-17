@@ -44,10 +44,10 @@ function parseBulkRecipients(input: string): ParsedRecipient[] {
     // 2) email@example.com
     const parts = line.split(',').map((p) => p.trim()).filter(Boolean)
     let email = ''
-    let name = 'Recipient'
+    let name = 'Citizen'
 
     if (parts.length >= 2) {
-      name = parts[0] || 'Recipient'
+      name = parts[0] || 'Citizen'
       email = parts[1] || ''
     } else {
       email = parts[0] || ''
@@ -69,14 +69,14 @@ const EMAIL_TEMPLATES: EmailTemplate[] = [
     label: 'Blank Template',
     subject: '',
     htmlBody:
-      '<p>Dear [Name],</p><p>Join us by spreading the petition to ALL Zimbabweans, here at home and across the world.</p><p><a href="https://dcpzim.com/petitions">https://dcpzim.com/petitions</a></p>',
+      '<p>Hello Citizen,</p><p>Join us by spreading the petition to ALL Zimbabweans, here at home and across the world.</p><p><a href="https://dcpzim.com/petitions">https://dcpzim.com/petitions</a></p>',
   },
   {
     id: 'blank_alt',
     label: 'Blank Template (Alt)',
     subject: '',
     htmlBody:
-      '<p>Dear [Name],</p><p><br /></p><p>Join us by spreading the petition to ALL Zimbabweans, here at home and across the world.</p><p><a href="https://dcpzim.com/petitions">https://dcpzim.com/petitions</a></p>',
+      '<p>Hello Citizen,</p><p><br /></p><p>Join us by spreading the petition to ALL Zimbabweans, here at home and across the world.</p><p><a href="https://dcpzim.com/petitions">https://dcpzim.com/petitions</a></p>',
   },
   {
     id: 'petition_followup',
@@ -240,7 +240,7 @@ function ComposeEmailContent() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             email: to.trim(),
-            name: name.trim() || 'Recipient',
+            name: name.trim() || 'Citizen',
             subject: subject.trim(),
             body: plainBody || 'Image content',
             htmlBody: body,
@@ -276,7 +276,7 @@ function ComposeEmailContent() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 email: recipient.email,
-                name: recipient.name || 'Recipient',
+                name: recipient.name || 'Citizen',
                 subject: subject.trim(),
                 body: plainBody || 'Image content',
                 htmlBody: body,
@@ -399,7 +399,7 @@ function ComposeEmailContent() {
           seen.add(key)
           recipients.push({
             email,
-            name: sig.anonymous ? 'Supporter' : (sig.name || 'Supporter'),
+            name: sig.anonymous ? 'Citizen' : (sig.name || 'Citizen'),
           })
         }
       }

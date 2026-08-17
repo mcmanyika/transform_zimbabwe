@@ -9,19 +9,17 @@ const APP_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://dcpzim.com'
 // ─── Welcome Email ────────────────────────────────────────────────
 export async function sendWelcomeEmail({
   to,
-  name,
+  name: _name,
 }: {
   to: string
   name: string
 }) {
-  const firstName = name.split(' ')[0] || name
-
   try {
     const { data, error } = await resend.emails.send({
       from: FROM_EMAIL,
       to: [to],
       subject: `Welcome to ${APP_NAME}!`,
-      html: buildWelcomeEmailHtml({ firstName, name }),
+      html: buildWelcomeEmailHtml(),
     })
 
     if (error) {
@@ -86,7 +84,7 @@ export async function sendCustomEmail({
 }
 
 function personalizeEmailBody(content: string, name: string): string {
-  const safeName = (name || '').trim() || 'Recipient'
+  const safeName = (name || '').trim() || 'Citizen'
   return content
     .replace(/\[Name\]/gi, safeName)
     .replace(/\{\{name\}\}/gi, safeName)
@@ -105,7 +103,7 @@ function applyEmailImageCap(html: string): string {
   })
 }
 
-function buildCustomEmailHtml({ name, subject, body, htmlBody }: { name: string; subject: string; body: string; htmlBody?: string }) {
+function buildCustomEmailHtml({ name: _name, subject, body, htmlBody }: { name: string; subject: string; body: string; htmlBody?: string }) {
   // Convert newlines to <br> for plain-text body
   const rawBody = htmlBody && htmlBody.trim() ? htmlBody : body.replace(/\n/g, '<br />')
   const renderedBody = applyEmailImageCap(rawBody)
@@ -138,7 +136,7 @@ function buildCustomEmailHtml({ name, subject, body, htmlBody }: { name: string;
                 <tr>
                   <td valign="top" style="padding:40px 30px 40px 40px;width:68%;">
                     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">
-                      Dear <strong style="color:#0f172a;">${name}</strong>,
+                      Hello Citizen,
                     </p>
                     <div style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 24px;">
                       ${renderedBody}
@@ -199,13 +197,7 @@ function buildCustomEmailHtml({ name, subject, body, htmlBody }: { name: string;
 }
 
 // ─── HTML Template Builder ────────────────────────────────────────
-function buildWelcomeEmailHtml({
-  firstName,
-  name,
-}: {
-  firstName: string
-  name: string
-}) {
+function buildWelcomeEmailHtml() {
   return `
 <!DOCTYPE html>
 <html lang="en">
@@ -237,7 +229,7 @@ function buildWelcomeEmailHtml({
           <tr>
             <td style="background-color:#ffffff;padding:40px;">
               <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">
-                Dear <strong style="color:#0f172a;">${name}</strong>,
+                Hello Citizen,
               </p>
               <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">
                 Thank you for joining the <strong>Defend the Constitution Platform (DCP)</strong>.
