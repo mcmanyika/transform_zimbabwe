@@ -17,12 +17,17 @@ function WelcomeContent() {
   useEffect(() => {
     if (!loading && !user) {
       router.push('/login')
+    } else if (!loading && user && !user.emailVerified) {
+      const verifyUrl = nextUrl
+        ? `/verify-email?returnUrl=${encodeURIComponent(nextUrl)}`
+        : '/verify-email'
+      router.push(verifyUrl)
     }
-  }, [user, loading, router])
+  }, [user, loading, router, nextUrl])
 
   // Auto-show donation modal on first visit
   useEffect(() => {
-    if (!loading && user) {
+    if (!loading && user?.emailVerified) {
       const hasSeenDonateModal = sessionStorage.getItem('welcome_donate_shown')
       if (!hasSeenDonateModal) {
         const timer = setTimeout(() => {
@@ -34,7 +39,7 @@ function WelcomeContent() {
     }
   }, [loading, user])
 
-  if (loading) {
+  if (loading || !user || !user.emailVerified) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="text-center">

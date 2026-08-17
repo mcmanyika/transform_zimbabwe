@@ -10,10 +10,17 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   const pathname = usePathname()
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (loading) return
+
+    if (!user) {
       router.push(`/login?returnUrl=${encodeURIComponent(pathname)}`)
+      return
     }
-  }, [user, loading, router, pathname])
+
+    if (!user.emailVerified) {
+      router.push(`/verify-email?returnUrl=${encodeURIComponent(pathname)}`)
+    }
+  }, [user, user?.emailVerified, loading, router, pathname])
 
   if (loading) {
     return (
@@ -26,10 +33,9 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
     )
   }
 
-  if (!user) {
+  if (!user || !user.emailVerified) {
     return null
   }
 
   return <>{children}</>
 }
-

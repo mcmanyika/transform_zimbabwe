@@ -18,6 +18,8 @@ export interface UserProfile {
   role: UserRole
   createdAt: Timestamp | Date
   emailVerified: boolean
+  /** false = wait to send welcome/admin alerts until email is verified */
+  onboardingSent?: boolean
   stripeCustomerId?: string
   photoURL?: string
   referralCode?: string       // unique short code, e.g. "DCP-A7K3X"

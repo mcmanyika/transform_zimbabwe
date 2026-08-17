@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback } from 'react'
 import {
   User,
   signInWithEmailAndPassword,
@@ -22,15 +22,40 @@ interface AuthContextType {
   userProfile: UserProfile | null
   loading: boolean
   signUp: (email: string, password: string, name: string, referralCode?: string) => Promise<void>
-  signIn: (email: string, password: string) => Promise<void>
-  signInWithGoogle: (referralCode?: string) => Promise<void>
+  signIn: (email: string, password: string) => Promise<User>
+  signInWithGoogle: (referralCode?: string) => Promise<User>
   logout: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
   updateProfile: (data: Partial<UserProfile>) => Promise<void>
   refreshUserProfile: () => Promise<void>
+  resendVerificationEmail: () => Promise<void>
+  reloadUser: () => Promise<boolean>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
+
+function sendOnboarding(params: { email: string; name: string; userId: string; referredBy?: string }) {
+  try {
+    void createNotification({
+      type: 'new_user',
+      title: 'New User Registration',
+      message: `${params.name} (${params.email}) just signed up.${params.referredBy ? ` Referred by ${params.referredBy}.` : ''}`,
+      link: '/dashboard/admin/users',
+    })
+  } catch {
+    /* non-critical */
+  }
+
+  try {
+    fetch('/api/email/welcome', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: params.email, name: params.name, userId: params.userId }),
+    }).catch(() => {})
+  } catch {
+    /* non-critical */
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -72,6 +97,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
 
             setUserProfile(profile)
+
+            if (user.emailVerified && (profile.onboardingSent === false || !profile.emailVerified)) {
+              const updates: Partial<UserProfile> = { emailVerified: true }
+              if (profile.onboardingSent === false) {
+                sendOnboarding({
+                  email: profile.email,
+                  name: profile.name || user.displayName || profile.email,
+                  userId: user.uid,
+                })
+                updates.onboardingSent = true
+              }
+              try {
+                await setDoc(doc(db, 'users', user.uid), updates, { merge: true })
+                setUserProfile({ ...profile, ...updates })
+              } catch (e) {
+                console.warn('Could not sync verification state:', e)
+              }
+            }
           } else {
             // Create profile if it doesn't exist
             const newProfile: UserProfile = {
@@ -147,6 +190,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       role: 'supporter',
       createdAt: new Date(),
       emailVerified: false,
+      onboardingSent: false,
       referralCode: newReferralCode,
       ...(referrerUser ? { referredBy: referralCode } : {}),
     }
@@ -169,32 +213,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         })
       } catch (e) { /* non-critical */ }
     }
-
-    // Create admin notification for new user signup
-    try {
-      await createNotification({
-        type: 'new_user',
-        title: 'New User Registration',
-        message: `${name} (${email}) just signed up.${referrerUser ? ` Referred by ${referrerUser.name || referrerUser.email}.` : ''}`,
-        link: '/dashboard/admin/users',
-      })
-    } catch (e) { /* non-critical */ }
-
-    // Send automated welcome email (non-blocking, non-critical)
-    try {
-      fetch('/api/email/welcome', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name, userId: user.uid }),
-      }).catch(() => {}) // fire-and-forget
-    } catch (e) { /* non-critical */ }
   }
 
   const signIn = async (email: string, password: string) => {
     if (!auth) {
       throw new Error('Firebase is not initialized. Please configure your environment variables.')
     }
-    await signInWithEmailAndPassword(auth, email, password)
+    const userCredential = await signInWithEmailAndPassword(auth, email, password)
+    return userCredential.user
   }
 
   const signInWithGoogle = async (referralCode?: string) => {
@@ -226,6 +252,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         role: 'supporter',
         createdAt: new Date(),
         emailVerified: user.emailVerified,
+        onboardingSent: true,
         photoURL: user.photoURL || undefined,
         referralCode: newReferralCode,
         ...(referrerUser ? { referredBy: referralCode } : {}),
@@ -248,29 +275,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch (e) { /* non-critical */ }
       }
 
-      // Create admin notification for new Google user signup
-      try {
-        await createNotification({
-          type: 'new_user',
-          title: 'New User Registration',
-          message: `${user.displayName || user.email} signed up via Google.${referrerUser ? ` Referred by ${referrerUser.name || referrerUser.email}.` : ''}`,
-          link: '/dashboard/admin/users',
-        })
-      } catch (e) { /* non-critical */ }
-
-      // Send automated welcome email (non-blocking, non-critical)
-      try {
-        fetch('/api/email/welcome', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: user.email,
-            name: user.displayName || user.email,
-            userId: user.uid,
-          }),
-        }).catch(() => {}) // fire-and-forget
-      } catch (e) { /* non-critical */ }
+      sendOnboarding({
+        email: user.email!,
+        name: user.displayName || user.email!,
+        userId: user.uid,
+        referredBy: referrerUser?.name || referrerUser?.email,
+      })
     }
+    return user
   }
 
   const logout = async () => {
@@ -314,6 +326,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const resendVerificationEmail = useCallback(async () => {
+    if (!auth?.currentUser) {
+      throw new Error('No user logged in')
+    }
+    await sendEmailVerification(auth.currentUser)
+  }, [])
+
+  const reloadUser = useCallback(async () => {
+    if (!auth?.currentUser) return false
+    await auth.currentUser.reload()
+    const current = auth.currentUser
+    const verified = current.emailVerified
+    setUser(current)
+
+    if (!verified) {
+      setUserProfile((prev) => (prev ? { ...prev, emailVerified: false } : prev))
+      return false
+    }
+
+    if (db) {
+      try {
+        const userDoc = await getDoc(doc(db, 'users', current.uid))
+        const data = userDoc.exists() ? userDoc.data() : {}
+        const shouldOnboard = data.onboardingSent === false
+        const updates: Partial<UserProfile> = { emailVerified: true }
+        if (shouldOnboard) {
+          sendOnboarding({
+            email: data.email || current.email!,
+            name: data.name || current.displayName || current.email!,
+            userId: current.uid,
+          })
+          updates.onboardingSent = true
+        }
+        await setDoc(doc(db, 'users', current.uid), updates, { merge: true })
+        setUserProfile((prev) => (prev ? { ...prev, ...updates } : prev))
+      } catch (e) {
+        console.warn('Could not sync verification state:', e)
+        setUserProfile((prev) => (prev ? { ...prev, emailVerified: true } : prev))
+      }
+    }
+
+    return true
+  }, [])
+
   return (
     <AuthContext.Provider
       value={{
@@ -327,6 +383,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         resetPassword,
         updateProfile,
         refreshUserProfile,
+        resendVerificationEmail,
+        reloadUser,
       }}
     >
       {children}

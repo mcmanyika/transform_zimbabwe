@@ -23,7 +23,14 @@ export default function LoginForm() {
     setLoading(true)
 
     try {
-      await signIn(formData.email, formData.password)
+      const signedInUser = await signIn(formData.email, formData.password)
+      if (!signedInUser.emailVerified) {
+        const verifyUrl = returnUrl
+          ? `/verify-email?returnUrl=${encodeURIComponent(returnUrl)}`
+          : '/verify-email'
+        router.push(verifyUrl)
+        return
+      }
       router.push(returnUrl)
     } catch (err: any) {
       let errorMessage = err.message || 'Failed to sign in'

@@ -41,9 +41,10 @@ export default function SignupForm({ referralCode }: SignupFormProps) {
 
     try {
       await signUp(formData.email, formData.password, formData.name, referralCode)
-      // Always show welcome page first for new signups, pass original returnUrl so they can continue after
-      const welcomeUrl = returnUrl ? `/welcome?next=${encodeURIComponent(returnUrl)}` : '/welcome'
-      router.push(welcomeUrl)
+      const verifyUrl = returnUrl
+        ? `/verify-email?returnUrl=${encodeURIComponent(returnUrl)}`
+        : '/verify-email'
+      router.push(verifyUrl)
     } catch (err: any) {
       let errorMessage = err.message || 'Failed to create account'
       
