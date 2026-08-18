@@ -62,6 +62,20 @@ We are honoured to walk this path with you.
 
 Feel free to reach out to me anytime if you need any information, have questions, or need clarification on anything.`
 
+function isLegacyMembershipEmail(body: string): boolean {
+  const text = body.toLowerCase()
+  return (
+    text.includes('thank you for submitting your membership application') ||
+    text.includes('next step to activate your membership') ||
+    text.includes('$5 per month') ||
+    text.includes('$60 per year') ||
+    text.includes('usd 5/year') ||
+    text.includes('individual membership (annual)') ||
+    text.includes('solidarity contribution') ||
+    text.includes('complete your membership payment')
+  )
+}
+
 export default function AdminMembershipApplicationsPage() {
   const { userProfile } = useAuth()
   const router = useRouter()
@@ -261,13 +275,26 @@ export default function AdminMembershipApplicationsPage() {
     setEmailError('')
     setShowEmailModal(true)
 
-    // Try to load existing draft
+    // Try to load existing draft, but replace outdated membership templates
     try {
       const draft = await getEmailDraft('membership', app.id)
-      if (draft) {
+      if (draft && !isLegacyMembershipEmail(draft.body)) {
         setEmailSubject(draft.subject)
         setEmailBody(draft.body)
         return
+      }
+      if (draft && isLegacyMembershipEmail(draft.body)) {
+        try {
+          await saveEmailDraft({
+            context: 'membership',
+            targetId: app.id,
+            recipientEmail: app.emailAddress || app.representativeEmail || '',
+            recipientName: (app.type === 'individual' ? app.fullName : app.organisationName) || 'Applicant',
+            subject: DEFAULT_MEMBERSHIP_EMAIL_SUBJECT,
+            body: DEFAULT_MEMBERSHIP_EMAIL_BODY,
+            createdBy: userProfile?.uid || '',
+          })
+        } catch (e) { /* non-critical */ }
       }
     } catch (e) { /* ignore */ }
 
