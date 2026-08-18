@@ -30,6 +30,21 @@ function getDisplayBody(email: InboundEmail): string {
   return '(No message body)'
 }
 
+const REPLY_CONTEXT_KEY = 'dcp_reply_context'
+const REPLY_DRAFT_KEY = 'dcp_reply_draft'
+
+function storeReplyContext(email: InboundEmail) {
+  sessionStorage.setItem(
+    REPLY_CONTEXT_KEY,
+    JSON.stringify({
+      fromEmail: email.from,
+      fromName: email.fromName || '',
+      subject: email.subject,
+      incomingBody: getDisplayBody(email),
+    })
+  )
+}
+
 export default function AdminInboxPage() {
   const { user, userProfile } = useAuth()
   const router = useRouter()
@@ -41,6 +56,7 @@ export default function AdminInboxPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const [syncing, setSyncing] = useState(false)
   const [syncMsg, setSyncMsg] = useState('')
+  const [aiGenerating, setAiGenerating] = useState(false)
 
   useEffect(() => {
     if (!user || userProfile?.role !== 'admin') {
@@ -69,7 +85,11 @@ export default function AdminInboxPage() {
       const res = await fetch('/api/email/sync', { method: 'POST' })
       const data = await res.json()
       if (data.success) {
-        setSyncMsg(`Synced ${data.synced} new email${data.synced !== 1 ? 's' : ''}`)
+        const parts = [`Synced ${data.synced} new email${data.synced !== 1 ? 's' : ''}`]
+        if (data.backfilled) {
+          parts.push(`backfilled ${data.backfilled} bod${data.backfilled !== 1 ? 'ies' : 'y'}`)
+        }
+        setSyncMsg(parts.join(', '))
         await loadEmails()
       } else {
         setSyncMsg(data.error || 'Sync failed')
@@ -119,7 +139,43 @@ export default function AdminInboxPage() {
   }
 
   const handleReply = (email: InboundEmail) => {
-    router.push(`/dashboard/admin/compose-email?to=${encodeURIComponent(email.from)}&name=${encodeURIComponent(email.fromName || '')}&subject=${encodeURIComponent('Re: ' + email.subject)}`)
+    storeReplyContext(email)
+    router.push(
+      `/dashboard/admin/compose-email?to=${encodeURIComponent(email.from)}&name=${encodeURIComponent(email.fromName || '')}&subject=${encodeURIComponent('Re: ' + email.subject)}&reply=1`
+    )
+  }
+
+  const handleAiReply = async (email: InboundEmail) => {
+    storeReplyContext(email)
+    setAiGenerating(true)
+    try {
+      const res = await fetch('/api/email/generate-reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fromEmail: email.from,
+          fromName: email.fromName || '',
+          subject: email.subject,
+          incomingBody: getDisplayBody(email),
+          replyAsName: userProfile?.name || 'Partson Manyika',
+        }),
+      })
+      const data = await res.json()
+      if (data.success && data.bodyHtml) {
+        sessionStorage.setItem(REPLY_DRAFT_KEY, JSON.stringify({ bodyHtml: data.bodyHtml }))
+      } else {
+        alert(data.error || 'Failed to generate AI reply')
+        return
+      }
+      router.push(
+        `/dashboard/admin/compose-email?to=${encodeURIComponent(email.from)}&name=${encodeURIComponent(email.fromName || '')}&subject=${encodeURIComponent('Re: ' + email.subject)}&reply=1`
+      )
+    } catch (err) {
+      console.error('AI reply error:', err)
+      alert('Failed to generate AI reply')
+    } finally {
+      setAiGenerating(false)
+    }
   }
 
   const filtered = emails.filter((e) => {
@@ -343,6 +399,13 @@ export default function AdminInboxPage() {
                 <div className="mb-3 flex items-start justify-between">
                   <h2 className="text-lg font-bold text-slate-900">{selectedEmail.subject}</h2>
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleAiReply(selectedEmail)}
+                      disabled={aiGenerating}
+                      className="rounded-lg border border-violet-200 bg-violet-50 px-4 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-100 transition-colors disabled:opacity-50"
+                    >
+                      {aiGenerating ? 'Generating...' : 'AI Reply'}
+                    </button>
                     <button
                       onClick={() => handleReply(selectedEmail)}
                       className="rounded-lg bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"

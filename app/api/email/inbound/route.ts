@@ -1,67 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Webhook } from 'svix'
+import { Resend } from 'resend'
 import { createInboundEmail } from '@/lib/firebase/firestore'
+import {
+  extractBodyText,
+  fetchReceivedEmailContent,
+  formatToAddresses,
+  parseFromAddress,
+} from '@/lib/resend-inbound'
 
 const WEBHOOK_SECRET = process.env.RESEND_WEBHOOK_SECRET
-
-function pickFirstString(...values: unknown[]): string {
-  for (const value of values) {
-    if (typeof value === 'string' && value.trim()) return value
-  }
-  return ''
-}
-
-function htmlToPlainText(html: string): string {
-  return html
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function extractBodyText(data: any): { text: string; html: string } {
-  const directText = pickFirstString(
-    data?.text,
-    data?.textBody,
-    data?.plain,
-    data?.body,
-    data?.snippet,
-    data?.preview,
-    data?.content?.text,
-    data?.payload?.text,
-    data?.email?.text,
-    data?.email?.textBody
-  )
-
-  const directHtml = pickFirstString(
-    data?.html,
-    data?.htmlBody,
-    data?.content?.html,
-    data?.payload?.html,
-    data?.email?.html,
-    data?.email?.htmlBody
-  )
-
-  // Some payloads provide content parts as arrays.
-  const contentParts = Array.isArray(data?.content) ? data.content : []
-  const partText = contentParts
-    .map((part: any) => pickFirstString(part?.text, part?.body, part?.value, part?.content))
-    .find(Boolean) || ''
-  const partHtml = contentParts
-    .map((part: any) => pickFirstString(part?.html))
-    .find(Boolean) || ''
-
-  const html = directHtml || partHtml
-  const text = directText || partText || (html ? htmlToPlainText(html) : '')
-
-  return { text, html }
-}
+const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 
 /**
  * Resend Inbound Email Webhook
- * 
+ *
  * Receives POST requests from Resend when an email is sent to your domain.
  * Configure this URL in Resend dashboard → Webhooks → email.received event.
  * URL: https://dcpzim.com/api/email/inbound
@@ -106,22 +59,27 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No data in event' }, { status: 400 })
     }
 
-    // Extract email fields from the Resend webhook payload
-    const from = data.from || ''
-    const fromName = from.includes('<')
-      ? from.split('<')[0].trim().replace(/"/g, '')
-      : from.split('@')[0] || ''
-    const fromEmail = from.includes('<')
-      ? from.match(/<(.+?)>/)?.[1] || from
-      : from
-
-    const to = Array.isArray(data.to) ? data.to.join(', ') : (data.to || '')
+    const resendEmailId = data.email_id || data.id || undefined
+    const { fromEmail, fromName } = parseFromAddress(data.from || '')
+    const to = formatToAddresses(data.to)
     const subject = data.subject || '(No Subject)'
-    const extracted = extractBodyText(data)
-    const body_text = extracted.text
-    const html = extracted.html
 
-    // Store in Firestore
+    // Webhook payload is metadata-only — fetch full body from Resend Receiving API.
+    let body_text = ''
+    let html = ''
+    if (resend && resendEmailId) {
+      const fetched = await fetchReceivedEmailContent(resend, resendEmailId)
+      body_text = fetched.text
+      html = fetched.html
+    }
+
+    // Fallback if API fetch failed but payload unexpectedly includes content.
+    if (!body_text && !html) {
+      const extracted = extractBodyText(data)
+      body_text = extracted.text
+      html = extracted.html
+    }
+
     const emailId = await createInboundEmail({
       from: fromEmail,
       fromName: fromName || undefined,
@@ -131,7 +89,7 @@ export async function POST(request: NextRequest) {
       html: html || undefined,
       isRead: false,
       isStarred: false,
-      resendEmailId: data.email_id || undefined,
+      resendEmailId,
     })
 
     console.log('Inbound email stored:', emailId, 'from:', fromEmail, 'subject:', subject)

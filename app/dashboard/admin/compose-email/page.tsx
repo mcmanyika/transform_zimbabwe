@@ -10,6 +10,16 @@ import { getEmailSuppressions, getPetitions, removeEmailSuppression, upsertEmail
 type SendMode = 'single' | 'bulk'
 type EmailTemplateId = 'blank_default' | 'blank_alt' | 'petition_followup' | 'membership_solidarity'
 
+interface ReplyContext {
+  fromEmail: string
+  fromName: string
+  subject: string
+  incomingBody: string
+}
+
+const REPLY_CONTEXT_KEY = 'dcp_reply_context'
+const REPLY_DRAFT_KEY = 'dcp_reply_draft'
+
 interface ParsedRecipient {
   email: string
   name: string
@@ -116,6 +126,9 @@ function ComposeEmailContent() {
   const [suppressedEmails, setSuppressedEmails] = useState<string[]>([])
   const [suppressionInput, setSuppressionInput] = useState('')
   const [suppressionBusy, setSuppressionBusy] = useState(false)
+  const [replyContext, setReplyContext] = useState<ReplyContext | null>(null)
+  const [aiInstructions, setAiInstructions] = useState('')
+  const [generatingAi, setGeneratingAi] = useState(false)
   const BULK_SEND_INTERVAL_MS = 550
 
   // Pre-fill from search params (e.g. from inbox reply)
@@ -123,9 +136,30 @@ function ComposeEmailContent() {
     const paramTo = searchParams.get('to')
     const paramName = searchParams.get('name')
     const paramSubject = searchParams.get('subject')
+    const isReply = searchParams.get('reply') === '1'
     if (paramTo) setTo(paramTo)
     if (paramName) setName(paramName)
     if (paramSubject) setSubject(paramSubject)
+
+    if (isReply) {
+      try {
+        const raw = sessionStorage.getItem(REPLY_CONTEXT_KEY)
+        if (raw) setReplyContext(JSON.parse(raw) as ReplyContext)
+      } catch {
+        /* ignore */
+      }
+    }
+
+    try {
+      const draftRaw = sessionStorage.getItem(REPLY_DRAFT_KEY)
+      if (draftRaw) {
+        const draft = JSON.parse(draftRaw) as { bodyHtml?: string }
+        if (draft.bodyHtml) setBody(draft.bodyHtml)
+        sessionStorage.removeItem(REPLY_DRAFT_KEY)
+      }
+    } catch {
+      /* ignore */
+    }
   }, [searchParams])
 
   useEffect(() => {
@@ -153,6 +187,38 @@ function ComposeEmailContent() {
     setSuccess(false)
     setBulkDone(null)
     setError('')
+  }
+
+  const handleGenerateAiReply = async () => {
+    if (!replyContext) {
+      setError('No reply context found. Open a reply from the Inbox first.')
+      return
+    }
+    setGeneratingAi(true)
+    setError('')
+    try {
+      const res = await fetch('/api/email/generate-reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fromEmail: replyContext.fromEmail,
+          fromName: replyContext.fromName,
+          subject: replyContext.subject,
+          incomingBody: replyContext.incomingBody,
+          instructions: aiInstructions.trim() || undefined,
+          replyAsName: userProfile?.name || 'Partson Manyika',
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to generate reply')
+      }
+      setBody(data.bodyHtml || '')
+    } catch (err: any) {
+      setError(err?.message || 'Failed to generate AI reply')
+    } finally {
+      setGeneratingAi(false)
+    }
   }
 
   const parseSuppressionEmails = (input: string): string[] => {
@@ -646,6 +712,39 @@ function ComposeEmailContent() {
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
               Message <span className="text-red-400">*</span>
             </label>
+
+            {replyContext && (
+              <div className="mb-3 rounded-xl border border-violet-100 bg-violet-50/60 p-4">
+                <p className="text-xs font-semibold text-violet-800">Replying to</p>
+                <p className="mt-1 text-xs text-violet-900">
+                  {replyContext.fromName || replyContext.fromEmail} — {replyContext.subject}
+                </p>
+                <p className="mt-2 line-clamp-3 text-xs text-violet-700/90 whitespace-pre-wrap">
+                  {replyContext.incomingBody}
+                </p>
+                <div className="mt-3">
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-violet-700">
+                    AI instructions (optional)
+                  </label>
+                  <textarea
+                    value={aiInstructions}
+                    onChange={(e) => setAiInstructions(e.target.value)}
+                    placeholder="e.g. I want to thank them and invite them to call me this week"
+                    rows={2}
+                    className="w-full rounded-lg border border-violet-200 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-100"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleGenerateAiReply}
+                  disabled={generatingAi}
+                  className="mt-3 inline-flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-600 transition-colors disabled:opacity-50"
+                >
+                  {generatingAi ? 'Writing...' : 'Write my reply with AI'}
+                </button>
+              </div>
+            )}
+
             <RichTextEditor
               value={body}
               onChange={setBody}
