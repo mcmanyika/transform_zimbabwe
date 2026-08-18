@@ -22,7 +22,7 @@ function LoginContent() {
             />
           </Link>
           <h1 className="mb-2 text-3xl font-bold">Welcome Back</h1>
-          <p className="text-slate-600">Sign in to your account</p>
+          <p className="text-slate-600">Sign in with Google to continue</p>
         </div>
 
         <div className="rounded-2xl border bg-white p-8 shadow-sm">
