@@ -466,7 +466,7 @@ Contact:`)}`}
                 Subscribe for updates
               </h2>
               <p className="mx-auto mb-6 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
-                Get campaign news, petition alerts, and civic updates from Defend the Constitution Platform.
+                Get campaign news, petition alerts, and civic updates.
               </p>
 
               {newsletterSuccess ? (
