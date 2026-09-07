@@ -69,6 +69,49 @@ export function getAdminDb() {
   }
 }
 
+/**
+ * Create or re-activate a newsletter subscription (server-side, bypasses client rules).
+ */
+export async function createNewsletterSubscriptionAdmin(email: string, userId?: string | null): Promise<string> {
+  const db = getAdminDb()
+  const normalized = (email || '').trim().toLowerCase()
+  if (!normalized || !normalized.includes('@')) {
+    throw new Error('Valid email is required')
+  }
+
+  const existing = await db
+    .collection('newsletterSubscriptions')
+    .where('email', '==', normalized)
+    .limit(1)
+    .get()
+
+  const now = new Date()
+
+  if (!existing.empty) {
+    const docRef = existing.docs[0]!.ref
+    await docRef.set(
+      {
+        subscribed: true,
+        updatedAt: now,
+        userId: userId || null,
+      },
+      { merge: true }
+    )
+    return existing.docs[0]!.id
+  }
+
+  const docRef = db.collection('newsletterSubscriptions').doc()
+  await docRef.set({
+    id: docRef.id,
+    email: normalized,
+    userId: userId || null,
+    subscribed: true,
+    createdAt: now,
+    updatedAt: now,
+  })
+  return docRef.id
+}
+
 export async function uploadBufferToStorage(
   buffer: Buffer,
   storagePath: string,

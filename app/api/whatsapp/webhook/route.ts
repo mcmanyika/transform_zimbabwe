@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { processChat } from '@/lib/chat-service'
 import {
   createIncidentReport,
-  createNewsletterSubscription,
   getPetitions,
   getSurveyById,
   getSurveys,
@@ -11,7 +10,7 @@ import {
   submitSurveyResponse,
   updateIncidentReport,
 } from '@/lib/firebase/firestore'
-import { uploadBufferToStorage } from '@/lib/firebase/admin'
+import { createNewsletterSubscriptionAdmin, uploadBufferToStorage } from '@/lib/firebase/admin'
 import {
   getWhatsAppSession,
   hasPollVoted,
@@ -566,7 +565,7 @@ export async function POST(request: NextRequest) {
           }
 
           try {
-            await createNewsletterSubscription({ email })
+            await createNewsletterSubscriptionAdmin(email)
             await saveWhatsAppSession(from, { mode: 'idle' })
             await sendWhatsAppMessage(
               from,
