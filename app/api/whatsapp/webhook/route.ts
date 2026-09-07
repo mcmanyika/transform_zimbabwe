@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { processChat } from '@/lib/chat-service'
-import { createIncidentReport, getPetitions, signPetition, updateIncidentReport } from '@/lib/firebase/firestore'
+import {
+  createIncidentReport,
+  createNewsletterSubscription,
+  getPetitions,
+  signPetition,
+  updateIncidentReport,
+} from '@/lib/firebase/firestore'
 import { uploadBufferToStorage } from '@/lib/firebase/admin'
 
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN
@@ -12,9 +18,43 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024
 const conversationHistory: Map<string, { role: 'user' | 'assistant'; content: string }[]> = new Map()
 const reportModeUsers: Map<string, number> = new Map()
 const pendingIncidentReportByUser: Map<string, string> = new Map()
+const menuAwaitingChoice: Map<string, number> = new Map()
+const subscribeModeUsers: Map<string, number> = new Map()
 
 // Maximum history length per conversation
 const MAX_HISTORY_LENGTH = 10
+
+const MENU_TEXT =
+  'Menu:\n\n' +
+  '1. List petitions\n' +
+  '2. Email subscribe\n\n' +
+  'Reply with 1 or 2.'
+
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+}
+
+async function sendPetitionsList(from: string): Promise<void> {
+  try {
+    const petitions = await getPetitions(true, true)
+    if (!petitions.length) {
+      await sendWhatsAppMessage(from, 'No active petitions are available at the moment.\n\nSend MENU to go back.')
+      return
+    }
+
+    const top = petitions.slice(0, 8)
+    const lines = top.map((p, i) => `${i + 1}. ${p.title}`)
+    const reply =
+      `Active petitions:\n\n${lines.join('\n\n')}\n\n` +
+      'To sign, send:\nYour Full Name,your@email.com\n\n' +
+      'Send MENU to see other options.'
+
+    await sendWhatsAppMessage(from, reply)
+  } catch (err) {
+    console.error('Error listing petitions on WhatsApp:', err)
+    await sendWhatsAppMessage(from, 'Sorry, I could not load petitions right now. Please try again shortly.')
+  }
+}
 
 function getFriendlyPetitionError(errorMessage: string): string {
   const msg = (errorMessage || '').toLowerCase()
@@ -202,10 +242,75 @@ export async function POST(request: NextRequest) {
         const trimmedText = (text || '').trim()
         const upperText = trimmedText.toUpperCase()
 
+        // 0) Main menu
+        if (upperText === 'MENU' || upperText === 'HELP') {
+          menuAwaitingChoice.set(from, Date.now())
+          subscribeModeUsers.delete(from)
+          await sendWhatsAppMessage(from, MENU_TEXT)
+          return NextResponse.json({ success: true })
+        }
+
+        // 0.05) Menu choice (1 = petitions, 2 = email subscribe)
+        if (menuAwaitingChoice.has(from)) {
+          if (upperText === '1' || upperText === 'PETITIONS' || upperText === 'LIST PETITIONS') {
+            menuAwaitingChoice.delete(from)
+            await sendPetitionsList(from)
+            return NextResponse.json({ success: true })
+          }
+
+          if (
+            upperText === '2' ||
+            upperText === 'EMAIL' ||
+            upperText === 'SUBSCRIBE' ||
+            upperText === 'EMAIL SUBSCRIBE'
+          ) {
+            menuAwaitingChoice.delete(from)
+            subscribeModeUsers.set(from, Date.now())
+            await sendWhatsAppMessage(
+              from,
+              'Email subscribe\n\nPlease send your email address.\n\nExample: you@email.com'
+            )
+            return NextResponse.json({ success: true })
+          }
+
+          await sendWhatsAppMessage(from, `Please reply with 1 or 2.\n\n${MENU_TEXT}`)
+          return NextResponse.json({ success: true })
+        }
+
+        // 0.06) Email subscribe mode
+        if (subscribeModeUsers.has(from)) {
+          const email = trimmedText.toLowerCase()
+          if (!isValidEmail(email)) {
+            await sendWhatsAppMessage(
+              from,
+              'That does not look like a valid email.\n\nPlease send your email address (example: you@email.com), or send MENU to cancel.'
+            )
+            return NextResponse.json({ success: true })
+          }
+
+          try {
+            await createNewsletterSubscription({ email })
+            subscribeModeUsers.delete(from)
+            await sendWhatsAppMessage(
+              from,
+              `Thank you. ${email} has been subscribed to our updates.\n\nSend MENU for more options.`
+            )
+          } catch (subscribeError) {
+            console.error('Failed to subscribe email from WhatsApp:', subscribeError)
+            await sendWhatsAppMessage(
+              from,
+              'I could not complete your subscription right now. Please try again shortly, or send MENU.'
+            )
+          }
+          return NextResponse.json({ success: true })
+        }
+
         // 0) Reporting mode command
         if (upperText === 'REPORT' || upperText === 'START REPORT') {
           reportModeUsers.set(from, Date.now())
           pendingIncidentReportByUser.delete(from)
+          menuAwaitingChoice.delete(from)
+          subscribeModeUsers.delete(from)
           await sendWhatsAppMessage(
             from,
             'Report mode activated.\n\nYou can send details now (location/date/time/description), ' +
@@ -272,28 +377,10 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: true })
         }
 
-        // 1) Petition helper command: list active petitions with IDs
+        // 1) Petition helper shortcut (also available via MENU → 1)
         if (upperText === 'PETITIONS' || upperText === 'LIST PETITIONS') {
-          try {
-            const petitions = await getPetitions(true, true)
-            if (!petitions.length) {
-              await sendWhatsAppMessage(from, 'No active petitions are available at the moment.')
-              return NextResponse.json({ success: true })
-            }
-
-            const top = petitions.slice(0, 8)
-            const lines = top.map((p, i) => `${i + 1}. ${p.title}`)
-            const reply =
-              `Active petitions:\n\n${lines.join('\n\n')}\n\n` +
-              'To sign, send:\nYour Full Name,your@email.com'
-
-            await sendWhatsAppMessage(from, reply)
-            return NextResponse.json({ success: true })
-          } catch (err) {
-            console.error('Error listing petitions on WhatsApp:', err)
-            await sendWhatsAppMessage(from, 'Sorry, I could not load petitions right now. Please try again shortly.')
-            return NextResponse.json({ success: true })
-          }
+          await sendPetitionsList(from)
+          return NextResponse.json({ success: true })
         }
 
         // 2) Petition sign command: SIGN|petitionId|name|email|anonymous(optional)
@@ -302,7 +389,7 @@ export async function POST(request: NextRequest) {
           if (!signPayload.name || !signPayload.email || !signPayload.email.includes('@')) {
             await sendWhatsAppMessage(
               from,
-              'Invalid sign format.\n\nUse:\nYour Full Name,your@email.com'
+              'Invalid sign format.\n\nUse:\nYour Full Name,your@email.com\n\nOr send MENU for options.'
             )
             return NextResponse.json({ success: true })
           }
@@ -328,7 +415,7 @@ export async function POST(request: NextRequest) {
 
             await sendWhatsAppMessage(
               from,
-              `Thank you, ${signPayload.name}. Your petition signature has been recorded successfully.`
+              `Thank you, ${signPayload.name}. Your petition signature has been recorded successfully.\n\nSend MENU for more options.`
             )
             return NextResponse.json({ success: true })
           } catch (err: any) {
@@ -337,7 +424,7 @@ export async function POST(request: NextRequest) {
             const friendly = getFriendlyPetitionError(message)
             await sendWhatsAppMessage(
               from,
-              `${friendly}\n\nTip: send PETITIONS to view active petition names.`
+              `${friendly}\n\nTip: send MENU, then reply 1 to view active petitions.`
             )
             return NextResponse.json({ success: true })
           }
