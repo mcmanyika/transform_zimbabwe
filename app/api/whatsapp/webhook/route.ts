@@ -4,56 +4,328 @@ import {
   createIncidentReport,
   createNewsletterSubscription,
   getPetitions,
+  getSurveyById,
+  getSurveys,
+  hasUserRespondedToSurvey,
   signPetition,
+  submitSurveyResponse,
   updateIncidentReport,
 } from '@/lib/firebase/firestore'
 import { uploadBufferToStorage } from '@/lib/firebase/admin'
+import {
+  getWhatsAppSession,
+  hasPollVoted,
+  markPollVoted,
+  saveWhatsAppSession,
+  type PollAnswerSession,
+} from '@/lib/whatsapp-session'
+import type { Survey, SurveyQuestion } from '@/types'
 
 const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN
 const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024
-
-// In-memory conversation history (for production, use Firestore)
-const conversationHistory: Map<string, { role: 'user' | 'assistant'; content: string }[]> = new Map()
-const reportModeUsers: Map<string, number> = new Map()
-const pendingIncidentReportByUser: Map<string, string> = new Map()
-const menuAwaitingChoice: Map<string, number> = new Map()
-const subscribeModeUsers: Map<string, number> = new Map()
-
-// Maximum history length per conversation
 const MAX_HISTORY_LENGTH = 10
 
 const MENU_TEXT =
   'Menu:\n\n' +
-  '1. List petitions\n' +
-  '2. Email subscribe\n\n' +
-  'Reply with 1 or 2.'
+  '1. Sign petition\n' +
+  '2. Email subscribe\n' +
+  '3. Polls\n\n' +
+  'Reply with 1, 2, or 3.'
+
+function whatsappUserId(phone: string): string {
+  return `wa:${phone}`
+}
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
 
-async function sendPetitionsList(from: string): Promise<void> {
+function isSurveyOpen(survey: Survey): boolean {
+  if (survey.status !== 'active') return false
+  if (!survey.isPublic && !survey.allowAnonymous) return false
+  if (!survey.questions?.length) return false
+  if (survey.deadline) {
+    const deadline =
+      survey.deadline instanceof Date
+        ? survey.deadline
+        : new Date((survey.deadline as any)?.toMillis?.() || survey.deadline)
+    if (!Number.isNaN(deadline.getTime()) && deadline < new Date()) return false
+  }
+  return true
+}
+
+function formatQuestionPrompt(question: SurveyQuestion, index: number, total: number): string {
+  const header = `Question ${index + 1} of ${total}:\n${question.text}`
+  const requiredHint = question.required ? '' : '\n(Optional — reply SKIP to skip)'
+
+  if (question.type === 'yes_no') {
+    return `${header}\n\n1. Yes\n2. No${requiredHint}\n\nReply with 1 or 2.`
+  }
+
+  if (question.type === 'multiple_choice' && question.options?.length) {
+    const options = question.options.map((opt, i) => `${i + 1}. ${opt}`).join('\n')
+    return `${header}\n\n${options}${requiredHint}\n\nReply with the option number.`
+  }
+
+  if (question.type === 'checkbox' && question.options?.length) {
+    const options = question.options.map((opt, i) => `${i + 1}. ${opt}`).join('\n')
+    return `${header}\n\n${options}${requiredHint}\n\nReply with one or more numbers separated by commas (e.g. 1,3).`
+  }
+
+  if (question.type === 'rating') {
+    const min = question.minRating ?? 1
+    const max = question.maxRating ?? 5
+    return `${header}\n\nReply with a number from ${min} to ${max}.${requiredHint}`
+  }
+
+  return `${header}\n\nType your answer.${requiredHint}`
+}
+
+function parsePollAnswer(
+  question: SurveyQuestion,
+  raw: string
+): { ok: true; value: string | string[] | number } | { ok: false; error: string } {
+  const text = raw.trim()
+  const upper = text.toUpperCase()
+
+  if (!question.required && (upper === 'SKIP' || upper === 'S')) {
+    return { ok: true, value: '' }
+  }
+
+  if (question.type === 'yes_no') {
+    if (upper === '1' || upper === 'YES' || upper === 'Y') return { ok: true, value: 'Yes' }
+    if (upper === '2' || upper === 'NO' || upper === 'N') return { ok: true, value: 'No' }
+    return { ok: false, error: 'Please reply with 1 (Yes) or 2 (No).' }
+  }
+
+  if (question.type === 'multiple_choice') {
+    const options = question.options || []
+    const n = Number.parseInt(text, 10)
+    if (!Number.isInteger(n) || n < 1 || n > options.length) {
+      return { ok: false, error: `Please reply with a number from 1 to ${options.length}.` }
+    }
+    return { ok: true, value: options[n - 1] }
+  }
+
+  if (question.type === 'checkbox') {
+    const options = question.options || []
+    const parts = text.split(/[,\s]+/).map((p) => p.trim()).filter(Boolean)
+    const indexes = parts.map((p) => Number.parseInt(p, 10))
+    if (!indexes.length || indexes.some((n) => !Number.isInteger(n) || n < 1 || n > options.length)) {
+      return {
+        ok: false,
+        error: `Please reply with option numbers from 1 to ${options.length}, separated by commas (e.g. 1,3).`,
+      }
+    }
+    const unique = [...new Set(indexes)]
+    return { ok: true, value: unique.map((n) => options[n - 1]) }
+  }
+
+  if (question.type === 'rating') {
+    const min = question.minRating ?? 1
+    const max = question.maxRating ?? 5
+    const n = Number.parseInt(text, 10)
+    if (!Number.isInteger(n) || n < min || n > max) {
+      return { ok: false, error: `Please reply with a number from ${min} to ${max}.` }
+    }
+    return { ok: true, value: n }
+  }
+
+  if (!text) {
+    return { ok: false, error: 'Please type your answer.' }
+  }
+
+  return { ok: true, value: text }
+}
+
+async function handlePetitionSignature(from: string, trimmedText: string): Promise<boolean> {
+  const signPayload = parseSignCommand(trimmedText)
+  if (!signPayload) return false
+
+  if (!signPayload.name || !signPayload.email || !signPayload.email.includes('@')) {
+    await sendWhatsAppMessage(
+      from,
+      'Invalid sign format.\n\nUse:\nYour Full Name,your@email.com\n\nOr send MENU for options.'
+    )
+    return true
+  }
+
+  try {
+    let petitionId = signPayload.petitionId
+    if (!petitionId) {
+      const activePetitions = await getPetitions(true, true)
+      if (!activePetitions.length) {
+        await sendWhatsAppMessage(from, 'No active petitions are available right now.')
+        await saveWhatsAppSession(from, { mode: 'idle' })
+        return true
+      }
+      petitionId = activePetitions[0].id
+    }
+
+    await signPetition(petitionId, {
+      userId: undefined,
+      name: signPayload.name,
+      email: signPayload.email,
+      anonymous: signPayload.anonymous,
+    })
+
+    await saveWhatsAppSession(from, { mode: 'idle' })
+    await sendWhatsAppMessage(
+      from,
+      `Thank you, ${signPayload.name}. Your petition signature has been recorded successfully.\n\nSend MENU for more options.`
+    )
+  } catch (err: any) {
+    console.error('Error signing petition from WhatsApp:', err)
+    const friendly = getFriendlyPetitionError(err?.message || 'Failed to sign petition')
+    await sendWhatsAppMessage(
+      from,
+      `${friendly}\n\nTip: send MENU, then reply 1 to sign a petition.`
+    )
+  }
+
+  return true
+}
+
+async function startPetitionFlow(from: string): Promise<void> {
   try {
     const petitions = await getPetitions(true, true)
     if (!petitions.length) {
+      await saveWhatsAppSession(from, { mode: 'idle' })
       await sendWhatsAppMessage(from, 'No active petitions are available at the moment.\n\nSend MENU to go back.')
       return
     }
 
     const top = petitions.slice(0, 8)
     const lines = top.map((p, i) => `${i + 1}. ${p.title}`)
-    const reply =
-      `Active petitions:\n\n${lines.join('\n\n')}\n\n` +
-      'To sign, send:\nYour Full Name,your@email.com\n\n' +
-      'Send MENU to see other options.'
-
-    await sendWhatsAppMessage(from, reply)
+    await saveWhatsAppSession(from, {
+      mode: 'petition_sign',
+      pollPick: null,
+      pollAnswer: null,
+      pendingReportId: null,
+    })
+    await sendWhatsAppMessage(
+      from,
+      `Petition submission\n\nActive petitions:\n\n${lines.join('\n\n')}\n\n` +
+        `To sign, reply with:\nYour Full Name,your@email.com\n\n` +
+        `Example:\nJane Doe,jane@email.com\n\nSend MENU to cancel.`
+    )
   } catch (err) {
-    console.error('Error listing petitions on WhatsApp:', err)
+    console.error('Error starting petition flow on WhatsApp:', err)
+    await saveWhatsAppSession(from, { mode: 'idle' })
     await sendWhatsAppMessage(from, 'Sorry, I could not load petitions right now. Please try again shortly.')
   }
+}
+
+async function startSubscribeFlow(from: string): Promise<void> {
+  await saveWhatsAppSession(from, {
+    mode: 'subscribe',
+    pollPick: null,
+    pollAnswer: null,
+    pendingReportId: null,
+  })
+  await sendWhatsAppMessage(
+    from,
+    'Email subscribe\n\nPlease send your email address.\n\nExample: you@email.com\n\nSend MENU to cancel.'
+  )
+}
+
+async function startPollsFlow(from: string): Promise<void> {
+  try {
+    const surveys = (await getSurveys('active')).filter(isSurveyOpen).slice(0, 8)
+    if (!surveys.length) {
+      await saveWhatsAppSession(from, { mode: 'idle' })
+      await sendWhatsAppMessage(from, 'No active polls are available right now.\n\nSend MENU to go back.')
+      return
+    }
+
+    await saveWhatsAppSession(from, {
+      mode: 'poll_pick',
+      pollPick: {
+        surveys: surveys.map((s) => ({ id: s.id, title: s.title })),
+      },
+      pollAnswer: null,
+      pendingReportId: null,
+    })
+
+    const lines = surveys.map((s, i) => `${i + 1}. ${s.title}`)
+    await sendWhatsAppMessage(
+      from,
+      `Active polls:\n\n${lines.join('\n\n')}\n\nReply with the poll number to take part.\nSend MENU to go back.`
+    )
+  } catch (err) {
+    console.error('Error listing polls on WhatsApp:', err)
+    await saveWhatsAppSession(from, { mode: 'idle' })
+    await sendWhatsAppMessage(from, 'Sorry, I could not load polls right now. Please try again shortly.')
+  }
+}
+
+async function beginPollAnswers(from: string, surveyId: string): Promise<void> {
+  const session = await getWhatsAppSession(from)
+  const survey = await getSurveyById(surveyId)
+  if (!survey || !isSurveyOpen(survey)) {
+    await saveWhatsAppSession(from, { mode: 'idle', pollPick: null, pollAnswer: null })
+    await sendWhatsAppMessage(from, 'That poll is no longer available.\n\nSend MENU to see options.')
+    return
+  }
+
+  const already =
+    hasPollVoted(session, survey.id, from) ||
+    (await hasUserRespondedToSurvey(survey.id, whatsappUserId(from)))
+  if (already) {
+    await markPollVoted(from, survey.id)
+    await saveWhatsAppSession(from, { mode: 'idle', pollPick: null, pollAnswer: null })
+    await sendWhatsAppMessage(
+      from,
+      `You have already responded to "${survey.title}".\n\nSend MENU for more options.`
+    )
+    return
+  }
+
+  const questions = [...(survey.questions || [])].sort((a, b) => a.order - b.order)
+  const pollAnswer: PollAnswerSession = {
+    surveyId: survey.id,
+    title: survey.title,
+    questions,
+    questionIndex: 0,
+    answers: [],
+  }
+
+  await saveWhatsAppSession(from, {
+    mode: 'poll_answer',
+    pollPick: null,
+    pollAnswer,
+  })
+
+  await sendWhatsAppMessage(
+    from,
+    `Poll: ${survey.title}\n\n${formatQuestionPrompt(questions[0], 0, questions.length)}`
+  )
+}
+
+async function handleMenuChoice(from: string, upperText: string): Promise<boolean> {
+  if (upperText === '1' || upperText === 'PETITIONS' || upperText === 'LIST PETITIONS' || upperText === 'SIGN') {
+    await startPetitionFlow(from)
+    return true
+  }
+
+  if (
+    upperText === '2' ||
+    upperText === 'EMAIL' ||
+    upperText === 'SUBSCRIBE' ||
+    upperText === 'EMAIL SUBSCRIBE'
+  ) {
+    await startSubscribeFlow(from)
+    return true
+  }
+
+  if (upperText === '3' || upperText === 'POLLS' || upperText === 'SURVEYS' || upperText === 'POLL') {
+    await startPollsFlow(from)
+    return true
+  }
+
+  return false
 }
 
 function getFriendlyPetitionError(errorMessage: string): string {
@@ -241,44 +513,49 @@ export async function POST(request: NextRequest) {
 
         const trimmedText = (text || '').trim()
         const upperText = trimmedText.toUpperCase()
+        const session = await getWhatsAppSession(from)
 
         // 0) Main menu
         if (upperText === 'MENU' || upperText === 'HELP') {
-          menuAwaitingChoice.set(from, Date.now())
-          subscribeModeUsers.delete(from)
+          await saveWhatsAppSession(from, {
+            mode: 'awaiting_menu',
+            pendingReportId: null,
+            pollPick: null,
+            pollAnswer: null,
+          })
           await sendWhatsAppMessage(from, MENU_TEXT)
           return NextResponse.json({ success: true })
         }
 
-        // 0.05) Menu choice (1 = petitions, 2 = email subscribe)
-        if (menuAwaitingChoice.has(from)) {
-          if (upperText === '1' || upperText === 'PETITIONS' || upperText === 'LIST PETITIONS') {
-            menuAwaitingChoice.delete(from)
-            await sendPetitionsList(from)
+        // Menu choices: while awaiting menu, OR bare 1/2/3 when not mid-flow
+        const inExclusiveFlow = ['subscribe', 'petition_sign', 'report', 'poll_pick', 'poll_answer'].includes(
+          session.mode
+        )
+        const looksLikeMenuChoice =
+          upperText === '1' ||
+          upperText === '2' ||
+          upperText === '3' ||
+          upperText === 'PETITIONS' ||
+          upperText === 'LIST PETITIONS' ||
+          upperText === 'SIGN' ||
+          upperText === 'EMAIL' ||
+          upperText === 'SUBSCRIBE' ||
+          upperText === 'EMAIL SUBSCRIBE' ||
+          upperText === 'POLLS' ||
+          upperText === 'SURVEYS' ||
+          upperText === 'POLL'
+
+        if (session.mode === 'awaiting_menu' || (!inExclusiveFlow && looksLikeMenuChoice)) {
+          const handled = await handleMenuChoice(from, upperText)
+          if (handled) return NextResponse.json({ success: true })
+          if (session.mode === 'awaiting_menu') {
+            await sendWhatsAppMessage(from, `Please reply with 1, 2, or 3.\n\n${MENU_TEXT}`)
             return NextResponse.json({ success: true })
           }
-
-          if (
-            upperText === '2' ||
-            upperText === 'EMAIL' ||
-            upperText === 'SUBSCRIBE' ||
-            upperText === 'EMAIL SUBSCRIBE'
-          ) {
-            menuAwaitingChoice.delete(from)
-            subscribeModeUsers.set(from, Date.now())
-            await sendWhatsAppMessage(
-              from,
-              'Email subscribe\n\nPlease send your email address.\n\nExample: you@email.com'
-            )
-            return NextResponse.json({ success: true })
-          }
-
-          await sendWhatsAppMessage(from, `Please reply with 1 or 2.\n\n${MENU_TEXT}`)
-          return NextResponse.json({ success: true })
         }
 
-        // 0.06) Email subscribe mode
-        if (subscribeModeUsers.has(from)) {
+        // Email subscribe mode
+        if (session.mode === 'subscribe') {
           const email = trimmedText.toLowerCase()
           if (!isValidEmail(email)) {
             await sendWhatsAppMessage(
@@ -290,7 +567,7 @@ export async function POST(request: NextRequest) {
 
           try {
             await createNewsletterSubscription({ email })
-            subscribeModeUsers.delete(from)
+            await saveWhatsAppSession(from, { mode: 'idle' })
             await sendWhatsAppMessage(
               from,
               `Thank you. ${email} has been subscribed to our updates.\n\nSend MENU for more options.`
@@ -305,12 +582,105 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: true })
         }
 
-        // 0) Reporting mode command
+        // Petition sign mode (guided submission after MENU → 1)
+        if (session.mode === 'petition_sign') {
+          const handled = await handlePetitionSignature(from, trimmedText)
+          if (!handled) {
+            await sendWhatsAppMessage(
+              from,
+              'To sign the petition, reply with:\nYour Full Name,your@email.com\n\nExample:\nJane Doe,jane@email.com\n\nSend MENU to cancel.'
+            )
+          }
+          return NextResponse.json({ success: true })
+        }
+
+        // Poll picker
+        if (session.mode === 'poll_pick' && session.pollPick?.surveys?.length) {
+          const surveys = session.pollPick.surveys
+          const n = Number.parseInt(trimmedText, 10)
+          if (!Number.isInteger(n) || n < 1 || n > surveys.length) {
+            await sendWhatsAppMessage(
+              from,
+              `Please reply with a poll number from 1 to ${surveys.length}, or send MENU to cancel.`
+            )
+            return NextResponse.json({ success: true })
+          }
+
+          try {
+            await beginPollAnswers(from, surveys[n - 1].id)
+          } catch (err) {
+            console.error('Error starting WhatsApp poll:', err)
+            await saveWhatsAppSession(from, { mode: 'idle', pollPick: null })
+            await sendWhatsAppMessage(from, 'I could not start that poll right now. Please try again shortly.')
+          }
+          return NextResponse.json({ success: true })
+        }
+
+        // Poll answering
+        if (session.mode === 'poll_answer' && session.pollAnswer) {
+          const pollSession = session.pollAnswer
+          const question = pollSession.questions[pollSession.questionIndex]
+          const parsed = parsePollAnswer(question, trimmedText)
+
+          if (!parsed.ok) {
+            await sendWhatsAppMessage(from, `${parsed.error}\n\nOr send MENU to cancel.`)
+            return NextResponse.json({ success: true })
+          }
+
+          const answers = [...(pollSession.answers || [])]
+          if (!(typeof parsed.value === 'string' && parsed.value === '' && !question.required)) {
+            answers.push({
+              questionId: question.id,
+              value: parsed.value,
+            })
+          }
+
+          const nextIndex = pollSession.questionIndex + 1
+          if (nextIndex < pollSession.questions.length) {
+            const nextPoll: PollAnswerSession = {
+              ...pollSession,
+              questionIndex: nextIndex,
+              answers,
+            }
+            await saveWhatsAppSession(from, { mode: 'poll_answer', pollAnswer: nextPoll })
+            await sendWhatsAppMessage(
+              from,
+              formatQuestionPrompt(pollSession.questions[nextIndex], nextIndex, pollSession.questions.length)
+            )
+            return NextResponse.json({ success: true })
+          }
+
+          try {
+            await submitSurveyResponse({
+              surveyId: pollSession.surveyId,
+              userId: whatsappUserId(from),
+              isAnonymous: true,
+              answers,
+            })
+            await markPollVoted(from, pollSession.surveyId)
+            await saveWhatsAppSession(from, { mode: 'idle', pollAnswer: null })
+            await sendWhatsAppMessage(
+              from,
+              `Thank you. Your response to "${pollSession.title}" has been recorded.\n\nSend MENU for more options.`
+            )
+          } catch (err) {
+            console.error('Error submitting WhatsApp poll response:', err)
+            await sendWhatsAppMessage(
+              from,
+              'I could not save your poll response right now. Please try again shortly, or send MENU.'
+            )
+          }
+          return NextResponse.json({ success: true })
+        }
+
+        // Reporting mode command
         if (upperText === 'REPORT' || upperText === 'START REPORT') {
-          reportModeUsers.set(from, Date.now())
-          pendingIncidentReportByUser.delete(from)
-          menuAwaitingChoice.delete(from)
-          subscribeModeUsers.delete(from)
+          await saveWhatsAppSession(from, {
+            mode: 'report',
+            pendingReportId: null,
+            pollPick: null,
+            pollAnswer: null,
+          })
           await sendWhatsAppMessage(
             from,
             'Report mode activated.\n\nYou can send details now (location/date/time/description), ' +
@@ -319,9 +689,9 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: true })
         }
 
-        // 0.1) If user is in report mode, treat follow-up text as incident details
-        if (reportModeUsers.has(from)) {
-          const pendingReportId = pendingIncidentReportByUser.get(from)
+        // Report mode follow-up text
+        if (session.mode === 'report') {
+          const pendingReportId = session.pendingReportId || undefined
 
           if (!pendingReportId) {
             if (!trimmedText) {
@@ -341,11 +711,11 @@ export async function POST(request: NextRequest) {
                 status: 'new',
               })
 
+              await saveWhatsAppSession(from, { mode: 'idle', pendingReportId: null })
               await sendWhatsAppMessage(
                 from,
                 `Thank you. Your incident report has been recorded (Ref: ${reportId}).`
               )
-              reportModeUsers.delete(from)
             } catch (createError) {
               console.error('Failed to create text-only incident report:', createError)
               await sendWhatsAppMessage(
@@ -361,12 +731,11 @@ export async function POST(request: NextRequest) {
               description: trimmedText,
               errorMessage: undefined,
             })
+            await saveWhatsAppSession(from, { mode: 'idle', pendingReportId: null })
             await sendWhatsAppMessage(
               from,
               `Thank you. Additional details have been added to your report (Ref: ${pendingReportId}).`
             )
-            pendingIncidentReportByUser.delete(from)
-            reportModeUsers.delete(from)
           } catch (updateError) {
             console.error('Failed to append report details:', updateError)
             await sendWhatsAppMessage(
@@ -377,81 +746,27 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: true })
         }
 
-        // 1) Petition helper shortcut (also available via MENU → 1)
-        if (upperText === 'PETITIONS' || upperText === 'LIST PETITIONS') {
-          await sendPetitionsList(from)
+        // Free-form petition sign (Name,email) without needing menu first
+        if (await handlePetitionSignature(from, trimmedText)) {
           return NextResponse.json({ success: true })
         }
 
-        // 2) Petition sign command: SIGN|petitionId|name|email|anonymous(optional)
-        const signPayload = parseSignCommand(trimmedText)
-        if (signPayload) {
-          if (!signPayload.name || !signPayload.email || !signPayload.email.includes('@')) {
-            await sendWhatsAppMessage(
-              from,
-              'Invalid sign format.\n\nUse:\nYour Full Name,your@email.com\n\nOr send MENU for options.'
-            )
-            return NextResponse.json({ success: true })
-          }
-
-          try {
-            let petitionId = signPayload.petitionId
-            if (!petitionId) {
-              const activePetitions = await getPetitions(true, true)
-              if (!activePetitions.length) {
-                await sendWhatsAppMessage(from, 'No active petitions are available right now.')
-                return NextResponse.json({ success: true })
-              }
-              // Default to the most recent active petition.
-              petitionId = activePetitions[0].id
-            }
-
-            await signPetition(petitionId, {
-              userId: undefined,
-              name: signPayload.name,
-              email: signPayload.email,
-              anonymous: signPayload.anonymous,
-            })
-
-            await sendWhatsAppMessage(
-              from,
-              `Thank you, ${signPayload.name}. Your petition signature has been recorded successfully.\n\nSend MENU for more options.`
-            )
-            return NextResponse.json({ success: true })
-          } catch (err: any) {
-            console.error('Error signing petition from WhatsApp:', err)
-            const message = err?.message || 'Failed to sign petition'
-            const friendly = getFriendlyPetitionError(message)
-            await sendWhatsAppMessage(
-              from,
-              `${friendly}\n\nTip: send MENU, then reply 1 to view active petitions.`
-            )
-            return NextResponse.json({ success: true })
-          }
-        }
-
-        // Get or initialize conversation history for this user
-        let history = conversationHistory.get(from) || []
-
-        // Process the message through the shared chat service
+        // Chatbot fallback with persisted history
+        let history = session.history || []
         const result = await processChat(text, history)
 
         if (result.success && result.response) {
-          // Add to conversation history
-          history.push({ role: 'user', content: text })
-          history.push({ role: 'assistant', content: result.response })
-
-          // Trim history if too long
+          history = [
+            ...history,
+            { role: 'user' as const, content: text },
+            { role: 'assistant' as const, content: result.response },
+          ]
           if (history.length > MAX_HISTORY_LENGTH * 2) {
             history = history.slice(-MAX_HISTORY_LENGTH * 2)
           }
-
-          conversationHistory.set(from, history)
-
-          // Send response back via WhatsApp
+          await saveWhatsAppSession(from, { history, mode: 'idle' })
           await sendWhatsAppMessage(from, result.response)
         } else {
-          // Send error message
           await sendWhatsAppMessage(
             from,
             'Sorry, I encountered an error. Please try again or visit our website at dcpzim.com for assistance.'
@@ -510,7 +825,12 @@ export async function POST(request: NextRequest) {
             `Thank you. Your image report has been received and logged (Ref: ${reportId}).` +
               '\n\nIf safe, reply with location, date/time, and a short description.'
           )
-          pendingIncidentReportByUser.set(from, reportId)
+          await saveWhatsAppSession(from, {
+            mode: 'report',
+            pendingReportId: reportId,
+            pollPick: null,
+            pollAnswer: null,
+          })
         } catch (error: any) {
           console.error('Error saving WhatsApp image report:', error)
           try {
@@ -526,7 +846,7 @@ export async function POST(request: NextRequest) {
           } catch (createError) {
             console.error('Failed to store failed incident report record:', createError)
           }
-          pendingIncidentReportByUser.delete(from)
+          await saveWhatsAppSession(from, { mode: 'idle', pendingReportId: null })
           await sendWhatsAppMessage(
             from,
             'We received your image but could not save the report right now. Please try again shortly.'
