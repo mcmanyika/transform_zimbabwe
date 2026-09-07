@@ -71,45 +71,48 @@ export function getAdminDb() {
 
 /**
  * Create or re-activate a newsletter subscription (server-side, bypasses client rules).
+ * Uses the normalized email as the document ID so duplicates are impossible.
  */
-export async function createNewsletterSubscriptionAdmin(email: string, userId?: string | null): Promise<string> {
+export async function createNewsletterSubscriptionAdmin(
+  email: string,
+  userId?: string | null
+): Promise<{ id: string; alreadySubscribed: boolean }> {
   const db = getAdminDb()
   const normalized = (email || '').trim().toLowerCase()
   if (!normalized || !normalized.includes('@')) {
     throw new Error('Valid email is required')
   }
 
-  const existing = await db
-    .collection('newsletterSubscriptions')
-    .where('email', '==', normalized)
-    .limit(1)
-    .get()
-
+  // Deterministic ID = normalized email (prevents duplicate docs)
+  const docRef = db.collection('newsletterSubscriptions').doc(normalized)
+  const existing = await docRef.get()
   const now = new Date()
 
-  if (!existing.empty) {
-    const docRef = existing.docs[0]!.ref
+  if (existing.exists) {
+    const data = existing.data() || {}
+    const alreadySubscribed = data.subscribed === true
     await docRef.set(
       {
+        id: normalized,
+        email: normalized,
         subscribed: true,
         updatedAt: now,
-        userId: userId || null,
+        userId: userId ?? data.userId ?? null,
       },
       { merge: true }
     )
-    return existing.docs[0]!.id
+    return { id: normalized, alreadySubscribed }
   }
 
-  const docRef = db.collection('newsletterSubscriptions').doc()
   await docRef.set({
-    id: docRef.id,
+    id: normalized,
     email: normalized,
     userId: userId || null,
     subscribed: true,
     createdAt: now,
     updatedAt: now,
   })
-  return docRef.id
+  return { id: normalized, alreadySubscribed: false }
 }
 
 export async function uploadBufferToStorage(

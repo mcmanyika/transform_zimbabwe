@@ -14,8 +14,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 })
     }
 
-    const id = await createNewsletterSubscriptionAdmin(email)
-    return NextResponse.json({ success: true, id })
+    const result = await createNewsletterSubscriptionAdmin(email)
+    return NextResponse.json({
+      success: true,
+      id: result.id,
+      alreadySubscribed: result.alreadySubscribed,
+      message: result.alreadySubscribed
+        ? 'This email is already subscribed.'
+        : 'Successfully subscribed.',
+    })
   } catch (error: any) {
     console.error('Newsletter subscribe failed:', error)
     return NextResponse.json(

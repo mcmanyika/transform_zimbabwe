@@ -565,11 +565,13 @@ export async function POST(request: NextRequest) {
           }
 
           try {
-            await createNewsletterSubscriptionAdmin(email)
+            const result = await createNewsletterSubscriptionAdmin(email)
             await saveWhatsAppSession(from, { mode: 'idle' })
             await sendWhatsAppMessage(
               from,
-              `Thank you. ${email} has been subscribed to our updates.\n\nSend MENU for more options.`
+              result.alreadySubscribed
+                ? `${email} is already subscribed to our updates.\n\nSend MENU for more options.`
+                : `Thank you. ${email} has been subscribed to our updates.\n\nSend MENU for more options.`
             )
           } catch (subscribeError) {
             console.error('Failed to subscribe email from WhatsApp:', subscribeError)

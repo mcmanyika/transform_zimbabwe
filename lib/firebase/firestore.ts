@@ -1730,41 +1730,58 @@ export async function createNewsletterSubscription(
   subscription: Omit<NewsletterSubscription, 'id' | 'createdAt' | 'updatedAt' | 'subscribed'>
 ): Promise<string> {
   const db = requireDb()
-  const subscriptionRef = doc(collection(db, 'newsletterSubscriptions'))
+  const normalized = normalizeEmail(subscription.email)
+  if (!normalized || !normalized.includes('@')) {
+    throw new Error('Valid email is required')
+  }
+
+  // Deterministic ID = normalized email (prevents duplicate docs)
+  const subscriptionRef = doc(db, 'newsletterSubscriptions', normalized)
 
   try {
-    // Check if email already exists
-    const existingQuery = query(
-      collection(db, 'newsletterSubscriptions'),
-      where('email', '==', subscription.email.toLowerCase().trim())
-    )
-    const existingSnapshot = await getDocs(existingQuery)
-
-    if (!existingSnapshot.empty) {
-      // Update existing subscription to subscribed
-      const existingDoc = existingSnapshot.docs[0]
-      await updateDoc(existingDoc.ref, {
+    const existingSnap = await getDoc(subscriptionRef)
+    if (existingSnap.exists()) {
+      await updateDoc(subscriptionRef, {
+        email: normalized,
         subscribed: true,
         updatedAt: Timestamp.now(),
         userId: subscription.userId || null,
       })
-      return existingDoc.id
+      return existingSnap.id
     }
 
-    // Create new subscription
-    const subscriptionData = {
-      email: subscription.email.toLowerCase().trim(),
+    await setDoc(subscriptionRef, {
+      email: normalized,
       userId: subscription.userId || null,
       subscribed: true,
-      id: subscriptionRef.id,
+      id: normalized,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
-    }
-
-    await setDoc(subscriptionRef, subscriptionData)
-    console.log('Newsletter subscription created successfully:', subscriptionRef.id)
-    return subscriptionRef.id
+    })
+    console.log('Newsletter subscription created successfully:', normalized)
+    return normalized
   } catch (error: any) {
+    // If read is blocked for anonymous users, still upsert by doc ID
+    if (error?.code === 'permission-denied') {
+      try {
+        await setDoc(
+          subscriptionRef,
+          {
+            email: normalized,
+            userId: subscription.userId || null,
+            subscribed: true,
+            id: normalized,
+            createdAt: Timestamp.now(),
+            updatedAt: Timestamp.now(),
+          },
+          { merge: true }
+        )
+        return normalized
+      } catch (fallbackError) {
+        console.error('Error in createNewsletterSubscription fallback:', fallbackError)
+        throw fallbackError
+      }
+    }
     console.error('Error in createNewsletterSubscription:', {
       error,
       code: error?.code,

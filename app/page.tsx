@@ -46,6 +46,9 @@ export default function Home() {
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterLoading, setNewsletterLoading] = useState(false)
   const [newsletterSuccess, setNewsletterSuccess] = useState(false)
+  const [newsletterSuccessMessage, setNewsletterSuccessMessage] = useState(
+    "Thank you — you're subscribed. We'll keep you updated."
+  )
   const [newsletterError, setNewsletterError] = useState('')
   const [galleryImages, setGalleryImages] = useState<GalleryImage[]>([])
   const [galleryLoading, setGalleryLoading] = useState(true)
@@ -204,6 +207,11 @@ export default function Home() {
       if (!response.ok) {
         throw new Error(data?.error || 'Failed to subscribe')
       }
+      setNewsletterSuccessMessage(
+        data?.alreadySubscribed
+          ? 'This email is already subscribed. You\'re all set.'
+          : 'Thank you — you\'re subscribed. We\'ll keep you updated.'
+      )
       setNewsletterSuccess(true)
       setNewsletterEmail('')
     } catch (err: any) {
@@ -463,7 +471,7 @@ Contact:`)}`}
 
               {newsletterSuccess ? (
                 <div className="mx-auto max-w-md rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                  Thank you — you&apos;re subscribed. We&apos;ll keep you updated.
+                  {newsletterSuccessMessage}
                 </div>
               ) : (
                 <form onSubmit={handleNewsletterSubscribe} className="mx-auto flex max-w-md flex-col gap-3 sm:flex-row">
