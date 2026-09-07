@@ -126,6 +126,7 @@ const siteLinks = [
   // Footer - Useful links
   { id: 'footer-useful-parlzim', label: 'Parliment Of Zimbabwe', url: 'https://www.parlzim.gov.zw/', section: 'footer_useful', order: 1, isActive: true, openInNewTab: true },
   { id: 'footer-useful-public-hearings', label: 'Public Hearings', url: '/public-hearings', section: 'footer_useful', order: 2, isActive: true, openInNewTab: false },
+  { id: 'footer-useful-sungano-ubumbano', label: 'Sungano Ubumbano', url: 'https://www.sungano-ubumbano.org', section: 'footer_useful', order: 3, isActive: true, openInNewTab: true },
   // Cleanup: party-only "useful" links should not appear in global footer.
   { id: 'footer-useful-zec', label: 'Electoral Commission (ZEC)', url: 'https://www.zec.org.zw/', section: 'footer_useful', order: 90, isActive: false, openInNewTab: true },
   { id: 'footer-useful-constitution', label: 'Constitution of Zimbabwe', url: 'https://www.veritaszim.net/node/318', section: 'footer_useful', order: 91, isActive: false, openInNewTab: true },

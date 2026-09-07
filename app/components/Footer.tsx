@@ -45,6 +45,13 @@ const fallbackMoreLinks: FooterLinkItem[] = [
 const fallbackUsefulLinks: FooterLinkItem[] = [
   { id: 'footer-useful-parlzim', label: 'Parliment Of Zimbabwe', url: 'https://www.parlzim.gov.zw/', order: 1, openInNewTab: true },
   { id: 'footer-useful-public-hearings', label: 'Public Hearings', url: '/public-hearings', order: 2 },
+  {
+    id: 'footer-useful-sungano-ubumbano',
+    label: 'Sungano Ubumbano',
+    url: 'https://www.sungano-ubumbano.org',
+    order: 3,
+    openInNewTab: true,
+  },
 ]
 
 const fallbackSocialLinks: FooterLinkItem[] = [
@@ -160,10 +167,22 @@ export default function Footer() {
         const usefulItems = normalizeLinks(useful as any[])
         const socialItems = normalizeLinks(social as any[])
 
+        const sunganoLink = fallbackUsefulLinks.find((l) => l.id === 'footer-useful-sungano-ubumbano')
+        const usefulWithSungano =
+          sunganoLink &&
+          !usefulItems.some(
+            (l) =>
+              l.id === sunganoLink.id ||
+              l.url.includes('sungano-ubumbano.org') ||
+              l.label.toLowerCase().includes('sungano')
+          )
+            ? [...usefulItems, sunganoLink].sort((a, b) => a.order - b.order)
+            : usefulItems
+
         if (appItems.length > 0) setAppLink(appItems[0])
         if (quickItems.length > 0) setQuickLinks(quickItems)
         if (moreItems.length > 0) setMoreLinks(moreItems)
-        if (usefulItems.length > 0) setUsefulLinks(usefulItems)
+        if (usefulWithSungano.length > 0) setUsefulLinks(usefulWithSungano)
         if (socialItems.length > 0) setSocialLinks(socialItems)
       } catch (error) {
         console.error('Failed to load footer links:', error)
