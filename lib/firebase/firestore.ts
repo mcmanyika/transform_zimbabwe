@@ -1792,6 +1792,56 @@ export async function createNewsletterSubscription(
   }
 }
 
+export async function getNewsletterSubscriptions(): Promise<NewsletterSubscription[]> {
+  if (!db) {
+    console.warn('Firestore not initialized')
+    return []
+  }
+
+  const mapDoc = (docSnap: any): NewsletterSubscription => {
+    const data = docSnap.data()
+    return {
+      id: docSnap.id,
+      email: data.email || docSnap.id,
+      userId: data.userId || undefined,
+      subscribed: data.subscribed !== false,
+      createdAt: toDate(data.createdAt),
+      updatedAt: toDate(data.updatedAt),
+    }
+  }
+
+  try {
+    const q = query(collection(db, 'newsletterSubscriptions'), orderBy('createdAt', 'desc'))
+    const snapshot = await getDocs(q)
+    return snapshot.docs.map(mapDoc)
+  } catch (error: any) {
+    console.warn('Newsletter subscriptions ordered query failed, using fallback:', error?.code || error?.message)
+    try {
+      const snapshot = await getDocs(collection(db, 'newsletterSubscriptions'))
+      return snapshot.docs
+        .map(mapDoc)
+        .sort((a, b) => {
+          const aTime = a.createdAt instanceof Date ? a.createdAt.getTime() : 0
+          const bTime = b.createdAt instanceof Date ? b.createdAt.getTime() : 0
+          return bTime - aTime
+        })
+    } catch (fallbackError: any) {
+      console.error('Error fetching newsletter subscriptions:', fallbackError)
+      return []
+    }
+  }
+}
+
+export async function setNewsletterSubscriptionStatus(
+  subscriptionId: string,
+  subscribed: boolean
+): Promise<void> {
+  await updateDoc(doc(requireDb(), 'newsletterSubscriptions', subscriptionId), {
+    subscribed,
+    updatedAt: Timestamp.now(),
+  })
+}
+
 // Banner operations
 export async function createBanner(
   banner: Omit<Banner, 'id' | 'createdAt' | 'updatedAt'>

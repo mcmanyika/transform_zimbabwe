@@ -245,6 +245,7 @@ const adminManageItems: NavItem[] = [
   { href: '/dashboard/admin/inbox', label: 'Inbox', icon: <IconEnvelope />, description: 'Received emails' },
   { href: '/dashboard/admin/compose-email', label: 'Email Compose', icon: <IconEnvelope />, description: 'Send an email' },
   { href: '/dashboard/admin/emails', label: 'Emails', icon: <IconEnvelope />, description: 'Sent email logs' },
+  { href: '/dashboard/admin/newsletter-subscriptions', label: 'Newsletter', icon: <IconEnvelope />, description: 'Email subscribers' },
   { href: '/dashboard/admin/downloads', label: 'Downloads', icon: <IconArrowDownTray />, description: 'Download tracking' },
   { href: '/dashboard/admin/petition-signatures', label: 'Signatures', icon: <IconPencilSquare />, description: 'Petition signatories' },
   { href: '/dashboard/admin/surveys', label: 'Surveys', icon: <IconClipboard />, description: 'Manage surveys' },
