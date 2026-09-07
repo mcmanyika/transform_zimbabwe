@@ -1,7 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
-import type { ReactNode } from 'react';
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link';
 import Header from './components/Header';
 import HeroSection from './components/HeroSection';
@@ -10,11 +9,8 @@ import DonationModal from './components/DonationModal';
 import Chatbot from './components/Chatbot';
 import TwitterEmbed from './components/TwitterEmbed';
 import Footer from './components/Footer';
-import { createNewsletterSubscription, getProducts, getProductById, getGalleryImages, getOrganizations, getVideos, getNews, trackDownload, getDownloadCount } from '@/lib/firebase/firestore';
-import type { Product, GalleryImage, Organization, Video, News } from '@/types';
-import { useAuth } from '@/contexts/AuthContext';
-import { useCart } from '@/contexts/CartContext';
-import { useRouter } from 'next/navigation';
+import { getGalleryImages, getOrganizations, getVideos, getNews, trackDownload, getDownloadCount } from '@/lib/firebase/firestore';
+import type { GalleryImage, Organization, Video, News } from '@/types';
 
 const fallbackOrganizations = [
   'Transform Zimbabwe',
@@ -46,16 +42,7 @@ function formatArticleDate(date: unknown): string {
 
 export default function Home() {
   const fallbackIntroVideoId = 'B5s-YFdSEHI'
-  const { user } = useAuth()
-  const { addToCart } = useCart()
-  const router = useRouter()
   const [donationModalOpen, setDonationModalOpen] = useState(false)
-  const [products, setProducts] = useState<Product[]>([])
-  const [productsLoading, setProductsLoading] = useState(true)
-  const [productStartIndex, setProductStartIndex] = useState(0)
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
-  const [loading, setLoading] = useState<string | null>(null)
-  const [error, setError] = useState('')
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [newsletterLoading, setNewsletterLoading] = useState(false)
   const [newsletterSuccess, setNewsletterSuccess] = useState(false)
@@ -108,20 +95,6 @@ export default function Home() {
   }, [])
 
 
-  useEffect(() => {
-    const loadProducts = async () => {
-      try {
-        setProductsLoading(true)
-        const activeProducts = await getProducts(true) // Get only active products
-        setProducts(activeProducts)
-      } catch (error) {
-        console.error('Error loading products:', error)
-      } finally {
-        setProductsLoading(false)
-      }
-    }
-    loadProducts()
-  }, [])
 
   useEffect(() => {
     const loadGallery = async () => {
@@ -169,25 +142,6 @@ export default function Home() {
     loadIntroVideo()
   }, [])
 
-  // Responsive products per view: 1 on mobile, 2 on tablet, 4 on desktop
-  const [productsPerView, setProductsPerView] = useState(4)
-
-  useEffect(() => {
-    const updatePerView = () => {
-      const width = window.innerWidth
-      if (width < 640) setProductsPerView(1)
-      else if (width < 1024) setProductsPerView(2)
-      else setProductsPerView(4)
-    }
-    updatePerView()
-    window.addEventListener('resize', updatePerView)
-    return () => window.removeEventListener('resize', updatePerView)
-  }, [])
-
-  // Reset start index when productsPerView changes to avoid blank slides
-  useEffect(() => {
-    setProductStartIndex(0)
-  }, [productsPerView])
 
   useEffect(() => {
     getDownloadCount('amendment-bill-no3').then(setBillDownloadCount)
@@ -228,80 +182,39 @@ export default function Home() {
     setDonationPrefillMessage('')
   }
 
-  const visibleProducts = products.slice(productStartIndex, productStartIndex + productsPerView)
+  const handleNewsletterSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setNewsletterError('')
+    setNewsletterSuccess(false)
+
+    const email = newsletterEmail.trim().toLowerCase()
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setNewsletterError('Please enter a valid email address.')
+      return
+    }
+
+    setNewsletterLoading(true)
+    try {
+      const response = await fetch('/api/newsletter/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      })
+      const data = await response.json()
+      if (!response.ok) {
+        throw new Error(data?.error || 'Failed to subscribe')
+      }
+      setNewsletterSuccess(true)
+      setNewsletterEmail('')
+    } catch (err: any) {
+      setNewsletterError(err?.message || 'Failed to subscribe. Please try again.')
+    } finally {
+      setNewsletterLoading(false)
+    }
+  }
+
   const introVideoId = introVideo?.youtubeVideoId || fallbackIntroVideoId
   const introVideoTitle = introVideo?.title || 'DCP Launch Video'
-  const canGoLeft = productStartIndex > 0
-  const canGoRight = productStartIndex + productsPerView < products.length
-
-  const handlePrevious = () => {
-    setProductStartIndex((prev) => Math.max(0, prev - productsPerView))
-  }
-
-  const handleNext = () => {
-    setProductStartIndex((prev) => Math.min(products.length - productsPerView, prev + productsPerView))
-  }
-
-  const handlePurchase = async (product: Product) => {
-    setError('')
-
-    // Check if user is authenticated
-    if (!user) {
-      // Redirect to login page with return URL to shop
-      router.push(`/login?returnUrl=${encodeURIComponent('/shop')}`)
-      return
-    }
-
-    // Check stock availability
-    if (product.stock <= 0) {
-      setError('This product is out of stock')
-      return
-    }
-
-    // Refresh product to get latest stock
-    try {
-      const latestProduct = await getProductById(product.id)
-      if (!latestProduct || latestProduct.stock <= 0) {
-        setError('This product is out of stock')
-        return
-      }
-    } catch (err) {
-      console.error('Error checking stock:', err)
-    }
-
-    setLoading(product.id)
-
-    try {
-      const response = await fetch('/api/stripe/create-payment-intent', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          amount: product.price,
-          userId: user?.uid || null,
-          userEmail: user?.email || null,
-          userName: user?.displayName || null,
-          type: 'purchase',
-          description: `Purchase: ${product.name}`,
-          productId: product.id,
-          productName: product.name,
-        }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to create payment intent')
-      }
-
-      // Redirect to payment page with client secret and product ID
-      router.push(`/payment?client_secret=${data.clientSecret}&product=${encodeURIComponent(product.name)}&productId=${product.id}`)
-    } catch (err: any) {
-      setError(err.message || 'Failed to process purchase')
-      setLoading(null)
-    }
-  }
 
   return (
     <main className="min-h-screen bg-white text-slate-900">
@@ -536,6 +449,60 @@ Contact:`)}`}
           </div>
         </section>
 
+        {/* Email subscription */}
+        <section id="newsletter-section" className="bg-white py-10 sm:py-14 border-t border-slate-200">
+          <div className="mx-auto max-w-3xl px-4 sm:px-6">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-8 sm:px-10 sm:py-10 text-center">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-blue-700">Stay Informed</p>
+              <h2 className="mb-3 text-2xl font-bold text-slate-900 sm:text-3xl">
+                Subscribe for updates
+              </h2>
+              <p className="mx-auto mb-6 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
+                Get campaign news, petition alerts, and civic updates from Defend the Constitution Platform.
+              </p>
+
+              {newsletterSuccess ? (
+                <div className="mx-auto max-w-md rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                  Thank you — you&apos;re subscribed. We&apos;ll keep you updated.
+                </div>
+              ) : (
+                <form onSubmit={handleNewsletterSubscribe} className="mx-auto flex max-w-md flex-col gap-3 sm:flex-row">
+                  <label htmlFor="newsletter-email" className="sr-only">
+                    Email address
+                  </label>
+                  <input
+                    id="newsletter-email"
+                    type="email"
+                    required
+                    value={newsletterEmail}
+                    onChange={(e) => {
+                      setNewsletterEmail(e.target.value)
+                      if (newsletterError) setNewsletterError('')
+                    }}
+                    placeholder="you@email.com"
+                    className="w-full flex-1 rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                  />
+                  <button
+                    type="submit"
+                    disabled={newsletterLoading}
+                    className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {newsletterLoading ? 'Subscribing...' : 'Subscribe'}
+                  </button>
+                </form>
+              )}
+
+              {newsletterError && (
+                <p className="mx-auto mt-3 max-w-md text-sm text-red-600">{newsletterError}</p>
+              )}
+
+              <p className="mt-4 text-xs text-slate-500">
+                No spam. Unsubscribe anytime.
+              </p>
+            </div>
+          </div>
+        </section>
+
         {/* Recent Articles */}
         <section className="border-t border-slate-200 bg-white py-12 sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -605,273 +572,6 @@ Contact:`)}`}
               </div>
             )}
           </div>
-        </section>
-
-        {/* Sponsored Merchandise Section */}
-        <section id="sponsored-merchandise" className="bg-white py-10 sm:py-14">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
-              <div className="grid items-stretch md:grid-cols-2">
-                <div className="relative min-h-[280px] bg-slate-100">
-                  <img
-                    src="/images/store/pack.png"
-                    alt="Sponsored merchandise pack ready for delivery"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="flex flex-col justify-center p-6 sm:p-8">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">
-                    Merchandise
-                  </p>
-                  <h2 className="mb-3 text-2xl font-bold text-slate-900 sm:text-3xl">
-                    Buy Merchandise
-                  </h2>
-                  <p className="mb-4 text-sm leading-relaxed text-slate-600 sm:text-base">
-                    Buy DCP merchandise and help us spread the message.
-                  </p>
-                  <ul className="mb-6 space-y-2 text-sm text-slate-700">
-                    {[
-                      'Choose your merchandise and complete checkout',
-                      'Receive your order directly after purchase',
-                      'Your purchase strengthens outreach in underserved areas',
-                    ].map((item) => (
-                      <li key={item} className="flex items-start gap-2">
-                        <svg className="mt-0.5 h-4 w-4 flex-shrink-0 text-yellow-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
-                    <button
-                      onClick={() => openDonationModal('Sponsered merchandise')}
-                      className="inline-flex w-full items-center justify-center rounded-md bg-slate-900 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 sm:w-auto"
-                    >
-                      Buy Item
-                    </button>
-                    <Link
-                      href="/shop"
-                      className="inline-flex w-full items-center justify-center rounded-md border-2 border-slate-900 px-6 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100 sm:w-auto"
-                    >
-                      Browse Merchandise
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Shop Products Section */}
-        <section id="shop-section" className="hidden">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            {productsLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <div className="text-center">
-                  <div className="mb-3 inline-block h-6 w-6 animate-spin rounded-full border-3 border-solid border-slate-900 border-r-transparent"></div>
-                  <p className="text-sm text-slate-500">Loading products...</p>
-                </div>
-              </div>
-            ) : products.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-sm text-slate-500">No products available at the moment.</p>
-              </div>
-            ) : (
-              <div className="relative overflow-hidden">
-                {canGoLeft && (
-                  <button
-                    onClick={handlePrevious}
-                    className="absolute left-0 top-1/2 z-10 -translate-y-1/2 -translate-x-4 rounded-full bg-white p-2 shadow-lg hover:bg-slate-50 transition-colors border border-slate-200"
-                    aria-label="Previous products"
-                  >
-                    <svg className="h-5 w-5 text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                    </svg>
-                  </button>
-                )}
-                {canGoRight && (
-                  <button
-                    onClick={handleNext}
-                    className="absolute right-0 top-1/2 z-10 -translate-y-1/2 translate-x-4 rounded-full bg-white p-2 shadow-lg hover:bg-slate-50 transition-colors border border-slate-200"
-                    aria-label="Next products"
-                  >
-                    <svg className="h-5 w-5 text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </button>
-                )}
-                <div className="overflow-hidden">
-                  <div
-                    className="flex gap-3 transition-transform duration-700 ease-in-out"
-                    style={{
-                      transform: `translateX(calc(-${productStartIndex} * ((100% + ${(productsPerView - 1) * 0.75}rem) / ${productsPerView})))`,
-                    }}
-                  >
-                    {products.map((product) => {
-                      const isOutOfStock = product.stock === 0
-                      const isLowStock = product.stock > 0 && product.stock <= product.lowStockThreshold
-
-                      return (
-                        <div
-                          key={product.id}
-                          onClick={() => setSelectedProduct(product)}
-                          className="group rounded-lg border border-slate-200 bg-white overflow-hidden transition-all hover:border-slate-900 hover:shadow-md flex-shrink-0 cursor-pointer"
-                          style={{ width: `calc((100% - ${(productsPerView - 1) * 0.75}rem) / ${productsPerView})` }}
-                        >
-                          <div className="aspect-square bg-slate-100 flex items-center justify-center overflow-hidden relative">
-                            <img
-                              src={product.image}
-                              alt={product.name}
-                              className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            />
-                            {isLowStock && !isOutOfStock && (
-                              <div className="absolute top-2 right-2 bg-yellow-500 text-white text-xs font-semibold px-2 py-0.5 rounded">
-                                {product.stock} left
-                              </div>
-                            )}
-                          </div>
-                          <div className="p-3">
-                            <h3 className="text-sm font-bold line-clamp-1 text-center">{product.name}</h3>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {products.length > 0 && (
-              <div className="mt-8 text-center">
-                <Link
-                  href="/shop"
-                  className="inline-flex items-center rounded-md border-2 border-slate-900 bg-white px-6 py-3 text-sm font-semibold text-slate-900 hover:bg-slate-50 transition-colors"
-                >
-                  View All Products
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* Product Detail Modal */}
-          {selectedProduct && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-              onClick={() => setSelectedProduct(null)}
-            >
-              <div
-                className="relative w-full max-w-4xl bg-white rounded-xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {/* Close Button */}
-                <button
-                  onClick={() => setSelectedProduct(null)}
-                  className="absolute top-4 right-4 z-10 rounded-full bg-white/90 p-2 hover:bg-white transition-colors shadow-lg"
-                  aria-label="Close"
-                >
-                  <svg className="h-6 w-6 text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-
-                <div className="grid md:grid-cols-2 gap-0">
-                  {/* Product Image */}
-                  <div className="relative bg-slate-100 aspect-square md:aspect-auto md:min-h-[500px]">
-                    <img
-                      src={selectedProduct.image}
-                      alt={selectedProduct.name}
-                      className="h-full w-full object-cover"
-                    />
-                    {selectedProduct.stock === 0 && (
-                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                        <span className="bg-red-600 text-white px-6 py-3 rounded-lg font-semibold text-lg">
-                          Out of Stock
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Product Details */}
-                  <div className="p-6 sm:p-8 flex flex-col">
-                    <div className="flex-1">
-                      <h2 className="text-3xl font-bold mb-4">{selectedProduct.name}</h2>
-
-                      <div className="mb-6">
-                        {selectedProduct.stock > 0 && selectedProduct.stock <= selectedProduct.lowStockThreshold && (
-                          <p className="text-sm font-medium text-yellow-600 mb-2">
-                            Only {selectedProduct.stock} left!
-                          </p>
-                        )}
-                        <p className="text-4xl font-bold text-slate-900 mb-4">
-                          ${selectedProduct.price.toFixed(2)}
-                        </p>
-                      </div>
-
-                      <div className="mb-6">
-                        <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                          Description
-                        </h3>
-                        <p className="text-base text-slate-700 leading-relaxed whitespace-pre-wrap">
-                          {selectedProduct.description}
-                        </p>
-                      </div>
-
-                      <div className="mb-6">
-                        <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                          Stock Status
-                        </h3>
-                        <p className="text-base text-slate-700">
-                          {selectedProduct.stock === 0
-                            ? 'Out of Stock'
-                            : selectedProduct.stock <= selectedProduct.lowStockThreshold
-                              ? `Low Stock - ${selectedProduct.stock} available`
-                              : `In Stock - ${selectedProduct.stock} available`}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="mt-auto pt-6 border-t border-slate-200 space-y-3">
-                      <button
-                        onClick={() => {
-                          addToCart(selectedProduct)
-                          setSelectedProduct(null)
-                        }}
-                        disabled={selectedProduct.stock === 0}
-                        className="w-full rounded-lg border-2 border-slate-900 bg-white px-6 py-4 text-base font-semibold text-slate-900 hover:bg-slate-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                      >
-                        {selectedProduct.stock === 0 ? (
-                          'Out of Stock'
-                        ) : (
-                          <>
-                            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                            </svg>
-                            Add to Cart
-                          </>
-                        )}
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedProduct(null)
-                          handlePurchase(selectedProduct)
-                        }}
-                        disabled={loading === selectedProduct.id || selectedProduct.stock === 0}
-                        className="w-full rounded-lg bg-slate-900 px-6 py-4 text-base font-semibold text-white hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {loading === selectedProduct.id
-                          ? 'Processing...'
-                          : selectedProduct.stock === 0
-                            ? 'Out of Stock'
-                            : 'Buy Now'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </section>
 
         {/* Affiliated Organizations Section */}
@@ -1193,7 +893,7 @@ Contact:`)}`}
       <Chatbot hideWhatsApp />
 
       {/* Floating Twitter/X Live Feed */}
-      <TwitterEmbed hideAtSelectors={['#gallery-section', '#donate-section', '#cta-section']} />
+      <TwitterEmbed hideAtSelectors={['#gallery-section', '#donate-section', '#cta-section', '#newsletter-section']} />
     </main>
   );
 }
