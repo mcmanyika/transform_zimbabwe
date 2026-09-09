@@ -33,6 +33,90 @@ const MENU_TEXT =
   '3. Polls\n\n' +
   'Reply with 1, 2, or 3.'
 
+const MENU_BUTTON_IDS = {
+  SIGN: 'MENU_SIGN',
+  SUBSCRIBE: 'MENU_SUBSCRIBE',
+  POLLS: 'MENU_POLLS',
+  BACK: 'MENU_BACK',
+} as const
+
+const POLL_YES_NO_IDS = {
+  YES: 'YN_YES',
+  NO: 'YN_NO',
+} as const
+
+function isRateRowId(id: string): boolean {
+  return id.startsWith('rate:')
+}
+
+function isMcRowId(id: string): boolean {
+  return id.startsWith('mc:')
+}
+
+function parseRateFromRowId(id: string): number | null {
+  const n = Number.parseInt(id.replace('rate:', ''), 10)
+  return Number.isInteger(n) ? n : null
+}
+
+function parseMcIndexFromRowId(id: string): number | null {
+  const n = Number.parseInt(id.replace('mc:', ''), 10)
+  return Number.isInteger(n) ? n : null
+}
+
+async function sendWhatsAppInteractiveMessage(to: string, interactive: any): Promise<boolean> {
+  if (!WHATSAPP_TOKEN || !PHONE_NUMBER_ID) {
+    console.error('WhatsApp credentials not configured')
+    return false
+  }
+
+  try {
+    const response = await fetch(`https://graph.facebook.com/v18.0/${PHONE_NUMBER_ID}/messages`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${WHATSAPP_TOKEN}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to,
+        type: 'interactive',
+        interactive,
+      }),
+    })
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      console.error('Failed to send WhatsApp interactive message:', {
+        friendly: getFriendlyWhatsAppApiError(data),
+        code: data?.error?.code,
+        type: data?.error?.type,
+      })
+      return false
+    }
+
+    console.log('WhatsApp interactive message sent successfully to:', to)
+    return true
+  } catch (error) {
+    console.error('Error sending WhatsApp interactive message:', error)
+    return false
+  }
+}
+
+async function sendWhatsAppMenuInteractive(from: string): Promise<void> {
+  await sendWhatsAppInteractiveMessage(from, {
+    type: 'button',
+    body: { text: 'Main Menu' },
+    action: {
+      buttons: [
+        { type: 'reply', reply: { id: MENU_BUTTON_IDS.SIGN, title: 'Sign petition' } },
+        { type: 'reply', reply: { id: MENU_BUTTON_IDS.SUBSCRIBE, title: 'Email subscribe' } },
+        { type: 'reply', reply: { id: MENU_BUTTON_IDS.POLLS, title: 'Polls' } },
+      ],
+    },
+  })
+}
+
 function whatsappUserId(phone: string): string {
   return `wa:${phone}`
 }
@@ -248,11 +332,23 @@ async function startPollsFlow(from: string): Promise<void> {
       pendingReportId: null,
     })
 
-    const lines = surveys.map((s, i) => `${i + 1}. ${s.title}`)
-    await sendWhatsAppMessage(
-      from,
-      `Active polls:\n\n${lines.join('\n\n')}\n\nReply with the poll number to take part.\nSend MENU to go back.`
-    )
+    // Interactive list picker (single-select)
+    await sendWhatsAppInteractiveMessage(from, {
+      type: 'list',
+      body: { text: 'Active polls' },
+      action: {
+        button: 'Choose',
+        sections: [
+          {
+            title: 'Polls',
+            rows: surveys.map((s) => ({
+              id: s.id,
+              title: s.title,
+            })),
+          },
+        ],
+      },
+    })
   } catch (err) {
     console.error('Error listing polls on WhatsApp:', err)
     await saveWhatsAppSession(from, { mode: 'idle' })
@@ -297,10 +393,80 @@ async function beginPollAnswers(from: string, surveyId: string): Promise<void> {
     pollAnswer,
   })
 
-  await sendWhatsAppMessage(
-    from,
-    `Poll: ${survey.title}\n\n${formatQuestionPrompt(questions[0], 0, questions.length)}`
-  )
+  await sendWhatsAppMessage(from, `Poll: ${survey.title}`)
+  await sendPollQuestionInteractiveOrText(from, pollAnswer, 0)
+}
+
+async function sendPollQuestionInteractiveOrText(
+  from: string,
+  pollSession: PollAnswerSession,
+  questionIndex: number
+): Promise<void> {
+  const question = pollSession.questions[questionIndex]
+  if (!question) return
+
+  const header = `Question ${questionIndex + 1} of ${pollSession.questions.length}:\n${question.text}`
+  const optionalHint = question.required ? '' : '\nOptional: type SKIP to skip'
+
+  if (question.type === 'yes_no') {
+    await sendWhatsAppInteractiveMessage(from, {
+      type: 'button',
+      body: { text: `${header}${optionalHint}`.slice(0, 1024) },
+      action: {
+        buttons: [
+          { type: 'reply', reply: { id: POLL_YES_NO_IDS.YES, title: 'Yes' } },
+          { type: 'reply', reply: { id: POLL_YES_NO_IDS.NO, title: 'No' } },
+        ],
+      },
+    })
+    return
+  }
+
+  if (question.type === 'rating') {
+    const min = question.minRating ?? 1
+    const max = question.maxRating ?? 5
+    await sendWhatsAppInteractiveMessage(from, {
+      type: 'list',
+      body: { text: `${header}${optionalHint}`.slice(0, 1024) },
+      action: {
+        button: 'Choose',
+        sections: [
+          {
+            title: 'Rating',
+            rows: Array.from({ length: max - min + 1 }).map((_, idx) => {
+              const n = min + idx
+              return { id: `rate:${n}`, title: String(n) }
+            }),
+          },
+        ],
+      },
+    })
+    return
+  }
+
+  if (question.type === 'multiple_choice') {
+    const options = question.options || []
+    await sendWhatsAppInteractiveMessage(from, {
+      type: 'list',
+      body: { text: `${header}${optionalHint}`.slice(0, 1024) },
+      action: {
+        button: 'Choose',
+        sections: [
+          {
+            title: 'Options',
+            rows: options.map((opt, idx) => ({
+              id: `mc:${idx}`,
+              title: opt.slice(0, 80),
+            })),
+          },
+        ],
+      },
+    })
+    return
+  }
+
+  // checkbox and free-text questions stay text-based
+  await sendWhatsAppMessage(from, formatQuestionPrompt(question, questionIndex, pollSession.questions.length))
 }
 
 async function handleMenuChoice(from: string, upperText: string): Promise<boolean> {
@@ -504,7 +670,6 @@ export async function POST(request: NextRequest) {
       const from = message.from // Sender's phone number
       const messageType = message.type
 
-      // Only handle text messages for now
       if (messageType === 'text') {
         const text = message.text?.body
 
@@ -522,7 +687,7 @@ export async function POST(request: NextRequest) {
             pollPick: null,
             pollAnswer: null,
           })
-          await sendWhatsAppMessage(from, MENU_TEXT)
+          await sendWhatsAppMenuInteractive(from)
           return NextResponse.json({ success: true })
         }
 
@@ -644,10 +809,7 @@ export async function POST(request: NextRequest) {
               answers,
             }
             await saveWhatsAppSession(from, { mode: 'poll_answer', pollAnswer: nextPoll })
-            await sendWhatsAppMessage(
-              from,
-              formatQuestionPrompt(pollSession.questions[nextIndex], nextIndex, pollSession.questions.length)
-            )
+            await sendPollQuestionInteractiveOrText(from, nextPoll, nextIndex)
             return NextResponse.json({ success: true })
           }
 
@@ -773,6 +935,129 @@ export async function POST(request: NextRequest) {
             'Sorry, I encountered an error. Please try again or visit our website at dcpzim.com for assistance.'
           )
         }
+      } else if (messageType === 'interactive') {
+        const interactive = message.interactive || {}
+        const session = await getWhatsAppSession(from)
+        const buttonReplyId = interactive?.button_reply?.id as string | undefined
+        const listReplyId = interactive?.list_reply?.id as string | undefined
+
+        // Main menu via interactive buttons
+        if (buttonReplyId) {
+          if (buttonReplyId === MENU_BUTTON_IDS.SIGN) {
+            await startPetitionFlow(from)
+            return NextResponse.json({ success: true })
+          }
+          if (buttonReplyId === MENU_BUTTON_IDS.SUBSCRIBE) {
+            await startSubscribeFlow(from)
+            return NextResponse.json({ success: true })
+          }
+          if (buttonReplyId === MENU_BUTTON_IDS.POLLS) {
+            await startPollsFlow(from)
+            return NextResponse.json({ success: true })
+          }
+          if (buttonReplyId === MENU_BUTTON_IDS.BACK) {
+            await saveWhatsAppSession(from, {
+              mode: 'awaiting_menu',
+              pendingReportId: null,
+              pollPick: null,
+              pollAnswer: null,
+            })
+            await sendWhatsAppMenuInteractive(from)
+            return NextResponse.json({ success: true })
+          }
+        }
+
+        // Poll picker list -> start poll answers
+        if (listReplyId && session.mode === 'poll_pick') {
+          await beginPollAnswers(from, listReplyId)
+          return NextResponse.json({ success: true })
+        }
+
+        // Poll question answers
+        if (session.mode === 'poll_answer' && session.pollAnswer) {
+          const pollSession = session.pollAnswer
+          const question = pollSession.questions[pollSession.questionIndex]
+          if (!question) {
+            await saveWhatsAppSession(from, { mode: 'idle', pollPick: null, pollAnswer: null })
+            await sendWhatsAppMessage(from, 'Poll session expired. Send MENU to start again.')
+            return NextResponse.json({ success: true })
+          }
+
+          let rawForParse: string | null = null
+          if (question.type === 'yes_no' && buttonReplyId) {
+            rawForParse = buttonReplyId === POLL_YES_NO_IDS.YES ? '1' : buttonReplyId === POLL_YES_NO_IDS.NO ? '2' : null
+          }
+          if (question.type === 'rating' && listReplyId && isRateRowId(listReplyId)) {
+            rawForParse = String(parseRateFromRowId(listReplyId) ?? '')
+          }
+          if (question.type === 'multiple_choice' && listReplyId && isMcRowId(listReplyId)) {
+            const idx = parseMcIndexFromRowId(listReplyId)
+            rawForParse = idx !== null ? String(idx + 1) : null
+          }
+
+          if (!rawForParse) {
+            await sendWhatsAppMessage(from, 'Please use the provided options, or type MENU to go back.')
+            return NextResponse.json({ success: true })
+          }
+
+          const parsed = parsePollAnswer(question, rawForParse)
+          if (!parsed.ok) {
+            await sendWhatsAppMessage(from, `${parsed.error}\n\nOr send MENU to cancel.`)
+            return NextResponse.json({ success: true })
+          }
+
+          const answers = [...(pollSession.answers || [])]
+          if (!(typeof parsed.value === 'string' && parsed.value === '' && !question.required)) {
+            answers.push({
+              questionId: question.id,
+              value: parsed.value,
+            })
+          }
+
+          const nextIndex = pollSession.questionIndex + 1
+          if (nextIndex < pollSession.questions.length) {
+            const nextPoll: PollAnswerSession = {
+              ...pollSession,
+              questionIndex: nextIndex,
+              answers,
+            }
+            await saveWhatsAppSession(from, { mode: 'poll_answer', pollAnswer: nextPoll })
+            await sendPollQuestionInteractiveOrText(from, nextPoll, nextIndex)
+            return NextResponse.json({ success: true })
+          }
+
+          try {
+            await submitSurveyResponse({
+              surveyId: pollSession.surveyId,
+              userId: whatsappUserId(from),
+              isAnonymous: true,
+              answers,
+            })
+            await markPollVoted(from, pollSession.surveyId)
+            await saveWhatsAppSession(from, { mode: 'idle', pollAnswer: null, pollPick: null })
+            await sendWhatsAppMessage(
+              from,
+              `Thank you. Your response to "${pollSession.title}" has been recorded.\n\nSend MENU for more options.`
+            )
+          } catch (err) {
+            console.error('Error submitting WhatsApp poll response:', err)
+            await sendWhatsAppMessage(
+              from,
+              'I could not save your poll response right now. Please try again shortly, or send MENU.'
+            )
+          }
+          return NextResponse.json({ success: true })
+        }
+
+        // If interactive arrives outside expected context, show menu
+        await saveWhatsAppSession(from, {
+          mode: 'awaiting_menu',
+          pendingReportId: null,
+          pollPick: null,
+          pollAnswer: null,
+        })
+        await sendWhatsAppMenuInteractive(from)
+        return NextResponse.json({ success: true })
       } else if (messageType === 'image') {
         const image = message.image
         const mediaId = image?.id
