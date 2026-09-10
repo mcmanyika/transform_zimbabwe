@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { processChat } from '@/lib/chat-service'
 import {
   createIncidentReport,
   getPetitions,
@@ -24,14 +23,6 @@ const VERIFY_TOKEN = process.env.WHATSAPP_VERIFY_TOKEN
 const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN
 const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024
-const MAX_HISTORY_LENGTH = 10
-
-const MENU_TEXT =
-  'Menu:\n\n' +
-  '1. Sign petition\n' +
-  '2. Email subscribe\n' +
-  '3. Polls\n\n' +
-  'Reply with 1, 2, or 3.'
 
 const MENU_BUTTON_IDS = {
   SIGN: 'MENU_SIGN',
@@ -104,9 +95,15 @@ async function sendWhatsAppInteractiveMessage(to: string, interactive: any): Pro
 }
 
 async function sendWhatsAppMenuInteractive(from: string): Promise<void> {
+  await saveWhatsAppSession(from, {
+    mode: 'awaiting_menu',
+    pendingReportId: null,
+    pollPick: null,
+    pollAnswer: null,
+  })
   await sendWhatsAppInteractiveMessage(from, {
     type: 'button',
-    body: { text: 'Main Menu' },
+    body: { text: 'Main Menu\n\nChoose an option below:' },
     action: {
       buttons: [
         { type: 'reply', reply: { id: MENU_BUTTON_IDS.SIGN, title: 'Sign petition' } },
@@ -254,18 +251,17 @@ async function handlePetitionSignature(from: string, trimmedText: string): Promi
       anonymous: signPayload.anonymous,
     })
 
-    await saveWhatsAppSession(from, { mode: 'idle' })
+    await saveWhatsAppSession(from, { mode: 'awaiting_menu' })
     await sendWhatsAppMessage(
       from,
-      `Thank you, ${signPayload.name}. Your petition signature has been recorded successfully.\n\nSend MENU for more options.`
+      `Thank you, ${signPayload.name}. Your petition signature has been recorded successfully.`
     )
+    await sendWhatsAppMenuInteractive(from)
   } catch (err: any) {
     console.error('Error signing petition from WhatsApp:', err)
     const friendly = getFriendlyPetitionError(err?.message || 'Failed to sign petition')
-    await sendWhatsAppMessage(
-      from,
-      `${friendly}\n\nTip: send MENU, then reply 1 to sign a petition.`
-    )
+    await sendWhatsAppMessage(from, friendly)
+    await sendWhatsAppMenuInteractive(from)
   }
 
   return true
@@ -373,8 +369,9 @@ async function beginPollAnswers(from: string, surveyId: string): Promise<void> {
     await saveWhatsAppSession(from, { mode: 'idle', pollPick: null, pollAnswer: null })
     await sendWhatsAppMessage(
       from,
-      `You have already responded to "${survey.title}".\n\nSend MENU for more options.`
+      `You have already responded to "${survey.title}".`
     )
+    await sendWhatsAppMenuInteractive(from)
     return
   }
 
@@ -680,13 +677,7 @@ export async function POST(request: NextRequest) {
         const session = await getWhatsAppSession(from)
 
         // 0) Main menu
-        if (upperText === 'MENU' || upperText === 'HELP') {
-          await saveWhatsAppSession(from, {
-            mode: 'awaiting_menu',
-            pendingReportId: null,
-            pollPick: null,
-            pollAnswer: null,
-          })
+        if (upperText === 'MENU' || upperText === 'HELP' || upperText === 'HI' || upperText === 'HELLO' || upperText === 'START') {
           await sendWhatsAppMenuInteractive(from)
           return NextResponse.json({ success: true })
         }
@@ -713,7 +704,7 @@ export async function POST(request: NextRequest) {
           const handled = await handleMenuChoice(from, upperText)
           if (handled) return NextResponse.json({ success: true })
           if (session.mode === 'awaiting_menu') {
-            await sendWhatsAppMessage(from, `Please reply with 1, 2, or 3.\n\n${MENU_TEXT}`)
+            await sendWhatsAppMenuInteractive(from)
             return NextResponse.json({ success: true })
           }
         }
@@ -731,19 +722,21 @@ export async function POST(request: NextRequest) {
 
           try {
             const result = await createNewsletterSubscriptionAdmin(email)
-            await saveWhatsAppSession(from, { mode: 'idle' })
+            await saveWhatsAppSession(from, { mode: 'awaiting_menu' })
             await sendWhatsAppMessage(
               from,
               result.alreadySubscribed
-                ? `${email} is already subscribed to our updates.\n\nSend MENU for more options.`
-                : `Thank you. ${email} has been subscribed to our updates.\n\nSend MENU for more options.`
+                ? `${email} is already subscribed to our updates.`
+                : `Thank you. ${email} has been subscribed to our updates.`
             )
+            await sendWhatsAppMenuInteractive(from)
           } catch (subscribeError) {
             console.error('Failed to subscribe email from WhatsApp:', subscribeError)
             await sendWhatsAppMessage(
               from,
-              'I could not complete your subscription right now. Please try again shortly, or send MENU.'
+              'I could not complete your subscription right now. Please try again shortly.'
             )
+            await sendWhatsAppMenuInteractive(from)
           }
           return NextResponse.json({ success: true })
         }
@@ -821,17 +814,19 @@ export async function POST(request: NextRequest) {
               answers,
             })
             await markPollVoted(from, pollSession.surveyId)
-            await saveWhatsAppSession(from, { mode: 'idle', pollAnswer: null })
+            await saveWhatsAppSession(from, { mode: 'awaiting_menu', pollAnswer: null })
             await sendWhatsAppMessage(
               from,
-              `Thank you. Your response to "${pollSession.title}" has been recorded.\n\nSend MENU for more options.`
+              `Thank you. Your response to "${pollSession.title}" has been recorded.`
             )
+            await sendWhatsAppMenuInteractive(from)
           } catch (err) {
             console.error('Error submitting WhatsApp poll response:', err)
             await sendWhatsAppMessage(
               from,
-              'I could not save your poll response right now. Please try again shortly, or send MENU.'
+              'I could not save your poll response right now. Please try again shortly.'
             )
+            await sendWhatsAppMenuInteractive(from)
           }
           return NextResponse.json({ success: true })
         }
@@ -874,11 +869,12 @@ export async function POST(request: NextRequest) {
                 status: 'new',
               })
 
-              await saveWhatsAppSession(from, { mode: 'idle', pendingReportId: null })
+              await saveWhatsAppSession(from, { mode: 'awaiting_menu', pendingReportId: null })
               await sendWhatsAppMessage(
                 from,
                 `Thank you. Your incident report has been recorded (Ref: ${reportId}).`
               )
+              await sendWhatsAppMenuInteractive(from)
             } catch (createError) {
               console.error('Failed to create text-only incident report:', createError)
               await sendWhatsAppMessage(
@@ -894,11 +890,12 @@ export async function POST(request: NextRequest) {
               description: trimmedText,
               errorMessage: undefined,
             })
-            await saveWhatsAppSession(from, { mode: 'idle', pendingReportId: null })
+            await saveWhatsAppSession(from, { mode: 'awaiting_menu', pendingReportId: null })
             await sendWhatsAppMessage(
               from,
               `Thank you. Additional details have been added to your report (Ref: ${pendingReportId}).`
             )
+            await sendWhatsAppMenuInteractive(from)
           } catch (updateError) {
             console.error('Failed to append report details:', updateError)
             await sendWhatsAppMessage(
@@ -914,27 +911,8 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: true })
         }
 
-        // Chatbot fallback with persisted history
-        let history = session.history || []
-        const result = await processChat(text, history)
-
-        if (result.success && result.response) {
-          history = [
-            ...history,
-            { role: 'user' as const, content: text },
-            { role: 'assistant' as const, content: result.response },
-          ]
-          if (history.length > MAX_HISTORY_LENGTH * 2) {
-            history = history.slice(-MAX_HISTORY_LENGTH * 2)
-          }
-          await saveWhatsAppSession(from, { history, mode: 'idle' })
-          await sendWhatsAppMessage(from, result.response)
-        } else {
-          await sendWhatsAppMessage(
-            from,
-            'Sorry, I encountered an error. Please try again or visit our website at dcpzim.com for assistance.'
-          )
-        }
+        // Default interface: interactive menu
+        await sendWhatsAppMenuInteractive(from)
       } else if (messageType === 'interactive') {
         const interactive = message.interactive || {}
         const session = await getWhatsAppSession(from)
@@ -956,12 +934,6 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ success: true })
           }
           if (buttonReplyId === MENU_BUTTON_IDS.BACK) {
-            await saveWhatsAppSession(from, {
-              mode: 'awaiting_menu',
-              pendingReportId: null,
-              pollPick: null,
-              pollAnswer: null,
-            })
             await sendWhatsAppMenuInteractive(from)
             return NextResponse.json({ success: true })
           }
@@ -1034,28 +1006,24 @@ export async function POST(request: NextRequest) {
               answers,
             })
             await markPollVoted(from, pollSession.surveyId)
-            await saveWhatsAppSession(from, { mode: 'idle', pollAnswer: null, pollPick: null })
+            await saveWhatsAppSession(from, { mode: 'awaiting_menu', pollAnswer: null, pollPick: null })
             await sendWhatsAppMessage(
               from,
-              `Thank you. Your response to "${pollSession.title}" has been recorded.\n\nSend MENU for more options.`
+              `Thank you. Your response to "${pollSession.title}" has been recorded.`
             )
+            await sendWhatsAppMenuInteractive(from)
           } catch (err) {
             console.error('Error submitting WhatsApp poll response:', err)
             await sendWhatsAppMessage(
               from,
-              'I could not save your poll response right now. Please try again shortly, or send MENU.'
+              'I could not save your poll response right now. Please try again shortly.'
             )
+            await sendWhatsAppMenuInteractive(from)
           }
           return NextResponse.json({ success: true })
         }
 
         // If interactive arrives outside expected context, show menu
-        await saveWhatsAppSession(from, {
-          mode: 'awaiting_menu',
-          pendingReportId: null,
-          pollPick: null,
-          pollAnswer: null,
-        })
         await sendWhatsAppMenuInteractive(from)
         return NextResponse.json({ success: true })
       } else if (messageType === 'image') {
