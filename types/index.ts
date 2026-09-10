@@ -630,6 +630,9 @@ export interface IncidentReport {
   mediaUrl?: string
   storagePath?: string
   caption?: string
+  location?: string
+  incidentDate?: string
+  incidentTime?: string
   description?: string
   status: IncidentReportStatus
   errorMessage?: string

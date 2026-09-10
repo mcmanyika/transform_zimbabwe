@@ -3511,6 +3511,9 @@ export async function updateIncidentReport(
   if (data.mediaUrl !== undefined) updateData.mediaUrl = data.mediaUrl
   if (data.storagePath !== undefined) updateData.storagePath = data.storagePath
   if (data.caption !== undefined) updateData.caption = data.caption
+  if (data.location !== undefined) updateData.location = data.location
+  if (data.incidentDate !== undefined) updateData.incidentDate = data.incidentDate
+  if (data.incidentTime !== undefined) updateData.incidentTime = data.incidentTime
   if (data.description !== undefined) updateData.description = data.description
   if (data.status !== undefined) updateData.status = data.status
   if (data.errorMessage !== undefined) updateData.errorMessage = data.errorMessage

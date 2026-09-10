@@ -22,11 +22,26 @@ export type PollAnswerSession = {
   answers: SurveyAnswer[]
 }
 
+export type ReportFieldId = 'location' | 'date' | 'time' | 'description' | 'photo'
+
+export type ReportDraftValues = {
+  location?: string
+  date?: string
+  time?: string
+  description?: string
+}
+
+export type ReportDraftSession = {
+  fieldIndex: number
+  values: ReportDraftValues
+}
+
 export type WhatsAppSession = {
   phone: string
   mode: WhatsAppMode
   updatedAt: number
   pendingReportId?: string | null
+  reportDraft?: ReportDraftSession | null
   pollPick?: PollPickSession | null
   pollAnswer?: PollAnswerSession | null
   history?: Array<{ role: 'user' | 'assistant'; content: string }>
@@ -42,6 +57,7 @@ function emptySession(phone: string): WhatsAppSession {
     mode: 'idle',
     updatedAt: Date.now(),
     pendingReportId: null,
+    reportDraft: null,
     pollPick: null,
     pollAnswer: null,
     history: [],
@@ -100,6 +116,7 @@ export async function clearWhatsAppInteractiveModes(phone: string): Promise<What
   return saveWhatsAppSession(phone, {
     mode: 'idle',
     pendingReportId: null,
+    reportDraft: null,
     pollPick: null,
     pollAnswer: null,
   })

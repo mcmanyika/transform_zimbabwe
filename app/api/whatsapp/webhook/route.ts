@@ -7,7 +7,6 @@ import {
   hasUserRespondedToSurvey,
   signPetition,
   submitSurveyResponse,
-  updateIncidentReport,
 } from '@/lib/firebase/firestore'
 import { createNewsletterSubscriptionAdmin, uploadBufferToStorage } from '@/lib/firebase/admin'
 import {
@@ -16,6 +15,9 @@ import {
   markPollVoted,
   saveWhatsAppSession,
   type PollAnswerSession,
+  type ReportDraftSession,
+  type ReportDraftValues,
+  type ReportFieldId,
 } from '@/lib/whatsapp-session'
 import type { Survey, SurveyQuestion } from '@/types'
 
@@ -38,6 +40,61 @@ const POLL_YES_NO_IDS = {
   YES: 'YN_YES',
   NO: 'YN_NO',
 } as const
+
+const REPORT_PHOTO_IDS = {
+  SKIP: 'REPORT_SKIP_PHOTO',
+} as const
+
+type ReportFormField = {
+  id: ReportFieldId
+  label: string
+  type: 'text' | 'photo'
+  required: boolean
+  hint: string
+  example?: string
+}
+
+const REPORT_FORM_FIELDS: ReportFormField[] = [
+  {
+    id: 'location',
+    label: 'Location',
+    type: 'text',
+    required: true,
+    hint: 'Where did this happen?',
+    example: 'Harare CBD, near Africa Unity Square',
+  },
+  {
+    id: 'date',
+    label: 'Date',
+    type: 'text',
+    required: true,
+    hint: 'What date did this happen?',
+    example: '9 March 2026',
+  },
+  {
+    id: 'time',
+    label: 'Time',
+    type: 'text',
+    required: false,
+    hint: 'What time did this happen? (optional — send SKIP to leave blank)',
+    example: 'Around 3:30pm',
+  },
+  {
+    id: 'description',
+    label: 'Description',
+    type: 'text',
+    required: true,
+    hint: 'Describe what happened.',
+    example: 'Officers blocked peaceful protesters and used tear gas.',
+  },
+  {
+    id: 'photo',
+    label: 'Photo evidence',
+    type: 'photo',
+    required: false,
+    hint: 'Send a photo of the incident, or tap Skip if you do not have one.',
+  },
+]
 
 function isRateRowId(id: string): boolean {
   return id.startsWith('rate:')
@@ -101,13 +158,14 @@ async function sendWhatsAppMenuInteractive(from: string): Promise<void> {
   await saveWhatsAppSession(from, {
     mode: 'awaiting_menu',
     pendingReportId: null,
+    reportDraft: null,
     pollPick: null,
     pollAnswer: null,
   })
   // Use a list so we can show more than 3 options (WhatsApp button limit is 3).
   await sendWhatsAppInteractiveMessage(from, {
     type: 'list',
-    body: { text: 'Main Menu\n\nChoose an option below:' },
+    body: { text: 'NCRMAI\n\nChoose an option below:' },
     action: {
       button: 'Open menu',
       sections: [
@@ -142,16 +200,189 @@ async function sendWhatsAppMenuInteractive(from: string): Promise<void> {
 }
 
 async function startReportFlow(from: string): Promise<void> {
+  const reportDraft: ReportDraftSession = {
+    fieldIndex: 0,
+    values: {},
+  }
   await saveWhatsAppSession(from, {
     mode: 'report',
     pendingReportId: null,
+    reportDraft,
     pollPick: null,
     pollAnswer: null,
   })
   await sendWhatsAppMessage(
     from,
-    'Report Violation\n\nSend details now (location/date/time/description), with or without an image.\n\nSend MENU to cancel.'
+    'Report Violation\n\nI will ask a few short questions. Reply with each answer, or send MENU to cancel.'
   )
+  await sendReportFieldPrompt(from, reportDraft)
+}
+
+async function sendReportFieldPrompt(from: string, draft: ReportDraftSession): Promise<void> {
+  const field = REPORT_FORM_FIELDS[draft.fieldIndex]
+  if (!field) return
+
+  const step = `Field ${draft.fieldIndex + 1} of ${REPORT_FORM_FIELDS.length}`
+  const header = `Report Violation — ${step}\n\n*${field.label}*\n${field.hint}`
+
+  if (field.type === 'photo') {
+    await sendWhatsAppInteractiveMessage(from, {
+      type: 'button',
+      body: {
+        text: `${header}\n\nSend an image now, or tap Skip.`.slice(0, 1024),
+      },
+      action: {
+        buttons: [{ type: 'reply', reply: { id: REPORT_PHOTO_IDS.SKIP, title: 'Skip photo' } }],
+      },
+    })
+    return
+  }
+
+  const example = field.example ? `\n\nExample: ${field.example}` : ''
+  const optional = field.required ? '' : '\n\nOptional: type SKIP to leave blank'
+  await sendWhatsAppMessage(from, `${header}${example}${optional}\n\nSend MENU to cancel.`)
+}
+
+function formatReportDescription(values: ReportDraftValues): string {
+  const lines = [
+    values.location ? `Location: ${values.location}` : null,
+    values.date ? `Date: ${values.date}` : null,
+    values.time ? `Time: ${values.time}` : null,
+    values.description ? `Description: ${values.description}` : null,
+  ].filter(Boolean)
+  return lines.join('\n')
+}
+
+async function submitReportDraft(
+  from: string,
+  draft: ReportDraftSession,
+  options?: {
+    messageId?: string
+    media?: {
+      whatsappMediaId?: string
+      whatsappMediaUrl?: string
+      mediaMimeType?: string
+      mediaSha256?: string
+      mediaFileSize?: number
+      mediaUrl?: string
+      storagePath?: string
+      caption?: string
+      errorMessage?: string
+    }
+  }
+): Promise<string> {
+  const values = draft.values
+  return createIncidentReport({
+    source: 'whatsapp',
+    reporterPhone: from,
+    messageId: options?.messageId,
+    location: values.location || undefined,
+    incidentDate: values.date || undefined,
+    incidentTime: values.time || undefined,
+    description: formatReportDescription(values) || values.description || undefined,
+    caption: options?.media?.caption,
+    whatsappMediaId: options?.media?.whatsappMediaId,
+    whatsappMediaUrl: options?.media?.whatsappMediaUrl,
+    mediaMimeType: options?.media?.mediaMimeType,
+    mediaSha256: options?.media?.mediaSha256,
+    mediaFileSize: options?.media?.mediaFileSize,
+    mediaUrl: options?.media?.mediaUrl,
+    storagePath: options?.media?.storagePath,
+    errorMessage: options?.media?.errorMessage,
+    status: 'new',
+  })
+}
+
+async function finishReportFlow(from: string, reportId: string): Promise<void> {
+  await saveWhatsAppSession(from, {
+    mode: 'awaiting_menu',
+    pendingReportId: null,
+    reportDraft: null,
+  })
+  await sendWhatsAppMessage(
+    from,
+    `Thank you. Your incident report has been recorded (Ref: ${reportId}).`
+  )
+  await sendWhatsAppMenuInteractive(from)
+}
+
+async function advanceReportAfterText(
+  from: string,
+  draft: ReportDraftSession,
+  answer: string
+): Promise<void> {
+  const field = REPORT_FORM_FIELDS[draft.fieldIndex]
+  if (!field || field.type !== 'text') {
+    await sendReportFieldPrompt(from, draft)
+    return
+  }
+
+  const upper = answer.trim().toUpperCase()
+  const skipping = upper === 'SKIP' || upper === 'N/A' || upper === 'NA'
+  if (field.required && (!answer.trim() || skipping)) {
+    await sendWhatsAppMessage(
+      from,
+      `*${field.label}* is required. Please send your answer, or MENU to cancel.`
+    )
+    return
+  }
+
+  const values: ReportDraftValues = { ...draft.values }
+  if (!skipping && answer.trim()) {
+    if (field.id === 'location') values.location = answer.trim()
+    if (field.id === 'date') values.date = answer.trim()
+    if (field.id === 'time') values.time = answer.trim()
+    if (field.id === 'description') values.description = answer.trim()
+  }
+
+  const nextIndex = draft.fieldIndex + 1
+  const nextDraft: ReportDraftSession = {
+    fieldIndex: nextIndex,
+    values,
+  }
+
+  if (nextIndex >= REPORT_FORM_FIELDS.length) {
+    try {
+      const reportId = await submitReportDraft(from, nextDraft)
+      await finishReportFlow(from, reportId)
+    } catch (err) {
+      console.error('Failed to submit report draft:', err)
+      await sendWhatsAppMessage(
+        from,
+        'I could not save your report details right now. Please try again shortly.'
+      )
+    }
+    return
+  }
+
+  await saveWhatsAppSession(from, { mode: 'report', reportDraft: nextDraft })
+  await sendReportFieldPrompt(from, nextDraft)
+}
+
+async function handleReportPhotoSkip(from: string): Promise<void> {
+  const session = await getWhatsAppSession(from)
+  const draft = session.reportDraft
+  if (!draft) {
+    await startReportFlow(from)
+    return
+  }
+
+  const field = REPORT_FORM_FIELDS[draft.fieldIndex]
+  if (!field || field.id !== 'photo') {
+    await sendReportFieldPrompt(from, draft)
+    return
+  }
+
+  try {
+    const reportId = await submitReportDraft(from, draft)
+    await finishReportFlow(from, reportId)
+  } catch (err) {
+    console.error('Failed to submit report without photo:', err)
+    await sendWhatsAppMessage(
+      from,
+      'I could not save your report details right now. Please try again shortly.'
+    )
+  }
 }
 
 async function handleMenuId(from: string, menuId: string): Promise<boolean> {
@@ -347,6 +578,7 @@ async function startPetitionFlow(from: string): Promise<void> {
       pollPick: null,
       pollAnswer: null,
       pendingReportId: null,
+      reportDraft: null,
     })
     await sendWhatsAppMessage(
       from,
@@ -367,6 +599,7 @@ async function startSubscribeFlow(from: string): Promise<void> {
     pollPick: null,
     pollAnswer: null,
     pendingReportId: null,
+    reportDraft: null,
   })
   await sendWhatsAppMessage(
     from,
@@ -390,6 +623,7 @@ async function startPollsFlow(from: string): Promise<void> {
       },
       pollAnswer: null,
       pendingReportId: null,
+      reportDraft: null,
     })
 
     // Interactive list picker (single-select)
@@ -915,62 +1149,29 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: true })
         }
 
-        // Report mode follow-up text
+        // Report form (step-by-step fields)
         if (session.mode === 'report') {
-          const pendingReportId = session.pendingReportId || undefined
-
-          if (!pendingReportId) {
-            if (!trimmedText) {
-              await sendWhatsAppMessage(
-                from,
-                'Report mode is active. Please send location/date/time/description, or send an image.'
-              )
-              return NextResponse.json({ success: true })
-            }
-
-            try {
-              const reportId = await createIncidentReport({
-                source: 'whatsapp',
-                reporterPhone: from,
-                messageId: message.id || undefined,
-                description: trimmedText,
-                status: 'new',
-              })
-
-              await saveWhatsAppSession(from, { mode: 'awaiting_menu', pendingReportId: null })
-              await sendWhatsAppMessage(
-                from,
-                `Thank you. Your incident report has been recorded (Ref: ${reportId}).`
-              )
-              await sendWhatsAppMenuInteractive(from)
-            } catch (createError) {
-              console.error('Failed to create text-only incident report:', createError)
-              await sendWhatsAppMessage(
-                from,
-                'I could not save your report details right now. Please try again shortly.'
-              )
-            }
+          const draft = session.reportDraft
+          if (!draft) {
+            await startReportFlow(from)
             return NextResponse.json({ success: true })
           }
 
-          try {
-            await updateIncidentReport(pendingReportId, {
-              description: trimmedText,
-              errorMessage: undefined,
-            })
-            await saveWhatsAppSession(from, { mode: 'awaiting_menu', pendingReportId: null })
-            await sendWhatsAppMessage(
-              from,
-              `Thank you. Additional details have been added to your report (Ref: ${pendingReportId}).`
-            )
-            await sendWhatsAppMenuInteractive(from)
-          } catch (updateError) {
-            console.error('Failed to append report details:', updateError)
-            await sendWhatsAppMessage(
-              from,
-              'I could not save these details right now. Please try sending them again shortly.'
-            )
+          const field = REPORT_FORM_FIELDS[draft.fieldIndex]
+          if (!field) {
+            await startReportFlow(from)
+            return NextResponse.json({ success: true })
           }
+
+          if (field.type === 'photo') {
+            await sendWhatsAppMessage(
+              from,
+              'Please send a photo now, tap Skip photo, or send MENU to cancel.'
+            )
+            return NextResponse.json({ success: true })
+          }
+
+          await advanceReportAfterText(from, draft, trimmedText)
           return NextResponse.json({ success: true })
         }
 
@@ -992,6 +1193,12 @@ export async function POST(request: NextRequest) {
         if (menuReplyId && MENU_ID_SET.has(menuReplyId)) {
           const handled = await handleMenuId(from, menuReplyId)
           if (handled) return NextResponse.json({ success: true })
+        }
+
+        // Report form: skip optional photo
+        if (buttonReplyId === REPORT_PHOTO_IDS.SKIP && session.mode === 'report') {
+          await handleReportPhotoSkip(from)
+          return NextResponse.json({ success: true })
         }
 
         // Poll picker list -> start poll answers
@@ -1085,6 +1292,29 @@ export async function POST(request: NextRequest) {
         const image = message.image
         const mediaId = image?.id
         const caption = (image?.caption || '').trim()
+        const session = await getWhatsAppSession(from)
+
+        // Only accept images inside the report form photo step
+        if (session.mode !== 'report' || !session.reportDraft) {
+          await sendWhatsAppMessage(
+            from,
+            'To send photo evidence, open MENU → Report Violation and complete the form first.'
+          )
+          await sendWhatsAppMenuInteractive(from)
+          return NextResponse.json({ success: true })
+        }
+
+        const draft = session.reportDraft
+        const field = REPORT_FORM_FIELDS[draft.fieldIndex]
+        if (!field || field.id !== 'photo') {
+          const label = field?.label || 'current field'
+          await sendWhatsAppMessage(
+            from,
+            `Please answer *${label}* first (text reply). You can send a photo on the last step.`
+          )
+          await sendReportFieldPrompt(from, draft)
+          return NextResponse.json({ success: true })
+        }
 
         try {
           if (!mediaId) {
@@ -1096,50 +1326,39 @@ export async function POST(request: NextRequest) {
             throw new Error('Could not resolve WhatsApp image URL')
           }
 
-          // Create the incident report first, then save the image.
-          const reportId = await createIncidentReport({
-            source: 'whatsapp',
-            reporterPhone: from,
-            messageId: message.id || undefined,
-            whatsappMediaId: mediaId || undefined,
-            whatsappMediaUrl: mediaMeta?.url || undefined,
-            mediaMimeType: mediaMeta?.mime_type || undefined,
-            mediaSha256: mediaMeta?.sha256 || undefined,
-            mediaFileSize: mediaMeta?.file_size || undefined,
-            mediaUrl: mediaMeta?.url || undefined,
-            caption: caption || undefined,
-            status: 'new',
-          })
+          let uploadedMediaUrl = mediaMeta.url
+          let uploadedStoragePath: string | undefined
+          let uploadErrorMessage: string | undefined
 
-          const { buffer, contentType } = await downloadWhatsAppMedia(mediaMeta.url)
           try {
+            const { buffer, contentType } = await downloadWhatsAppMedia(mediaMeta.url)
             const extension = getExtensionFromMimeType(contentType)
             const datePrefix = new Date().toISOString().slice(0, 10)
             const storagePath = `incident-reports/${datePrefix}/${Date.now()}-${mediaId}.${extension}`
             const { downloadUrl } = await uploadBufferToStorage(buffer, storagePath, contentType)
-            await updateIncidentReport(reportId, {
-              mediaUrl: downloadUrl,
-              storagePath,
-            })
+            uploadedMediaUrl = downloadUrl
+            uploadedStoragePath = storagePath
           } catch (uploadError: any) {
-            const uploadErrorMessage = uploadError?.message || 'Storage upload failed'
+            uploadErrorMessage = uploadError?.message || 'Storage upload failed'
             console.error('Storage upload failed, using WhatsApp media URL fallback:', uploadError)
-            await updateIncidentReport(reportId, {
-              errorMessage: uploadErrorMessage,
-            })
           }
 
-          await sendWhatsAppMessage(
-            from,
-            `Thank you. Your image report has been received and logged (Ref: ${reportId}).` +
-              '\n\nIf safe, reply with location, date/time, and a short description.'
-          )
-          await saveWhatsAppSession(from, {
-            mode: 'report',
-            pendingReportId: reportId,
-            pollPick: null,
-            pollAnswer: null,
+          const reportId = await submitReportDraft(from, draft, {
+            messageId: message.id || undefined,
+            media: {
+              whatsappMediaId: mediaId || undefined,
+              whatsappMediaUrl: mediaMeta?.url || undefined,
+              mediaMimeType: mediaMeta?.mime_type || undefined,
+              mediaSha256: mediaMeta?.sha256 || undefined,
+              mediaFileSize: mediaMeta?.file_size || undefined,
+              mediaUrl: uploadedMediaUrl,
+              storagePath: uploadedStoragePath,
+              caption: caption || undefined,
+              errorMessage: uploadErrorMessage,
+            },
           })
+
+          await finishReportFlow(from, reportId)
         } catch (error: any) {
           console.error('Error saving WhatsApp image report:', error)
           try {
@@ -1149,13 +1368,17 @@ export async function POST(request: NextRequest) {
               messageId: message.id || undefined,
               whatsappMediaId: mediaId || undefined,
               caption: caption || undefined,
+              location: draft.values.location,
+              incidentDate: draft.values.date,
+              incidentTime: draft.values.time,
+              description: formatReportDescription(draft.values) || undefined,
               status: 'failed',
               errorMessage: error?.message || 'Failed to store image report',
             })
           } catch (createError) {
             console.error('Failed to store failed incident report record:', createError)
           }
-          await saveWhatsAppSession(from, { mode: 'idle', pendingReportId: null })
+          await saveWhatsAppSession(from, { mode: 'idle', pendingReportId: null, reportDraft: null })
           await sendWhatsAppMessage(
             from,
             'We received your image but could not save the report right now. Please try again shortly.'
