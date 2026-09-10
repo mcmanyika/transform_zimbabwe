@@ -24,12 +24,15 @@ const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN
 const PHONE_NUMBER_ID = process.env.WHATSAPP_PHONE_NUMBER_ID
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024
 
-const MENU_BUTTON_IDS = {
+const MENU_IDS = {
+  REPORT: 'MENU_REPORT',
   SIGN: 'MENU_SIGN',
   SUBSCRIBE: 'MENU_SUBSCRIBE',
   POLLS: 'MENU_POLLS',
   BACK: 'MENU_BACK',
 } as const
+
+const MENU_ID_SET = new Set<string>(Object.values(MENU_IDS))
 
 const POLL_YES_NO_IDS = {
   YES: 'YN_YES',
@@ -101,17 +104,78 @@ async function sendWhatsAppMenuInteractive(from: string): Promise<void> {
     pollPick: null,
     pollAnswer: null,
   })
+  // Use a list so we can show more than 3 options (WhatsApp button limit is 3).
   await sendWhatsAppInteractiveMessage(from, {
-    type: 'button',
+    type: 'list',
     body: { text: 'Main Menu\n\nChoose an option below:' },
     action: {
-      buttons: [
-        { type: 'reply', reply: { id: MENU_BUTTON_IDS.SIGN, title: 'Sign petition' } },
-        { type: 'reply', reply: { id: MENU_BUTTON_IDS.SUBSCRIBE, title: 'Email subscribe' } },
-        { type: 'reply', reply: { id: MENU_BUTTON_IDS.POLLS, title: 'Polls' } },
+      button: 'Open menu',
+      sections: [
+        {
+          title: 'Options',
+          rows: [
+            {
+              id: MENU_IDS.REPORT,
+              title: 'Report Violation',
+              description: 'Report intimidation or brutality',
+            },
+            {
+              id: MENU_IDS.SIGN,
+              title: 'Sign petition',
+              description: 'View and sign active petitions',
+            },
+            {
+              id: MENU_IDS.SUBSCRIBE,
+              title: 'Email subscribe',
+              description: 'Get campaign updates by email',
+            },
+            {
+              id: MENU_IDS.POLLS,
+              title: 'Polls',
+              description: 'Take part in active polls',
+            },
+          ],
+        },
       ],
     },
   })
+}
+
+async function startReportFlow(from: string): Promise<void> {
+  await saveWhatsAppSession(from, {
+    mode: 'report',
+    pendingReportId: null,
+    pollPick: null,
+    pollAnswer: null,
+  })
+  await sendWhatsAppMessage(
+    from,
+    'Report Violation\n\nSend details now (location/date/time/description), with or without an image.\n\nSend MENU to cancel.'
+  )
+}
+
+async function handleMenuId(from: string, menuId: string): Promise<boolean> {
+  if (menuId === MENU_IDS.REPORT) {
+    await startReportFlow(from)
+    return true
+  }
+  if (menuId === MENU_IDS.SIGN) {
+    await startPetitionFlow(from)
+    return true
+  }
+  if (menuId === MENU_IDS.SUBSCRIBE) {
+    await startSubscribeFlow(from)
+    return true
+  }
+  if (menuId === MENU_IDS.POLLS) {
+    await startPollsFlow(from)
+    return true
+  }
+  if (menuId === MENU_IDS.BACK) {
+    await sendWhatsAppMenuInteractive(from)
+    return true
+  }
+  return false
 }
 
 function whatsappUserId(phone: string): string {
@@ -467,13 +531,23 @@ async function sendPollQuestionInteractiveOrText(
 }
 
 async function handleMenuChoice(from: string, upperText: string): Promise<boolean> {
-  if (upperText === '1' || upperText === 'PETITIONS' || upperText === 'LIST PETITIONS' || upperText === 'SIGN') {
+  if (
+    upperText === '1' ||
+    upperText === 'REPORT' ||
+    upperText === 'START REPORT' ||
+    upperText === 'REPORT VIOLATION'
+  ) {
+    await startReportFlow(from)
+    return true
+  }
+
+  if (upperText === '2' || upperText === 'PETITIONS' || upperText === 'LIST PETITIONS' || upperText === 'SIGN') {
     await startPetitionFlow(from)
     return true
   }
 
   if (
-    upperText === '2' ||
+    upperText === '3' ||
     upperText === 'EMAIL' ||
     upperText === 'SUBSCRIBE' ||
     upperText === 'EMAIL SUBSCRIBE'
@@ -482,7 +556,7 @@ async function handleMenuChoice(from: string, upperText: string): Promise<boolea
     return true
   }
 
-  if (upperText === '3' || upperText === 'POLLS' || upperText === 'SURVEYS' || upperText === 'POLL') {
+  if (upperText === '4' || upperText === 'POLLS' || upperText === 'SURVEYS' || upperText === 'POLL') {
     await startPollsFlow(from)
     return true
   }
@@ -690,6 +764,7 @@ export async function POST(request: NextRequest) {
           upperText === '1' ||
           upperText === '2' ||
           upperText === '3' ||
+          upperText === '4' ||
           upperText === 'PETITIONS' ||
           upperText === 'LIST PETITIONS' ||
           upperText === 'SIGN' ||
@@ -698,7 +773,10 @@ export async function POST(request: NextRequest) {
           upperText === 'EMAIL SUBSCRIBE' ||
           upperText === 'POLLS' ||
           upperText === 'SURVEYS' ||
-          upperText === 'POLL'
+          upperText === 'POLL' ||
+          upperText === 'REPORT' ||
+          upperText === 'START REPORT' ||
+          upperText === 'REPORT VIOLATION'
 
         if (session.mode === 'awaiting_menu' || (!inExclusiveFlow && looksLikeMenuChoice)) {
           const handled = await handleMenuChoice(from, upperText)
@@ -741,7 +819,7 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: true })
         }
 
-        // Petition sign mode (guided submission after MENU → 1)
+        // Petition sign mode (guided submission after MENU → Sign petition)
         if (session.mode === 'petition_sign') {
           const handled = await handlePetitionSignature(from, trimmedText)
           if (!handled) {
@@ -831,19 +909,9 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ success: true })
         }
 
-        // Reporting mode command
-        if (upperText === 'REPORT' || upperText === 'START REPORT') {
-          await saveWhatsAppSession(from, {
-            mode: 'report',
-            pendingReportId: null,
-            pollPick: null,
-            pollAnswer: null,
-          })
-          await sendWhatsAppMessage(
-            from,
-            'Report mode activated.\n\nYou can send details now (location/date/time/description), ' +
-              'with or without an image.'
-          )
+        // Reporting mode command (also available via MENU → Report Violation)
+        if (upperText === 'REPORT' || upperText === 'START REPORT' || upperText === 'REPORT VIOLATION') {
+          await startReportFlow(from)
           return NextResponse.json({ success: true })
         }
 
@@ -919,24 +987,11 @@ export async function POST(request: NextRequest) {
         const buttonReplyId = interactive?.button_reply?.id as string | undefined
         const listReplyId = interactive?.list_reply?.id as string | undefined
 
-        // Main menu via interactive buttons
-        if (buttonReplyId) {
-          if (buttonReplyId === MENU_BUTTON_IDS.SIGN) {
-            await startPetitionFlow(from)
-            return NextResponse.json({ success: true })
-          }
-          if (buttonReplyId === MENU_BUTTON_IDS.SUBSCRIBE) {
-            await startSubscribeFlow(from)
-            return NextResponse.json({ success: true })
-          }
-          if (buttonReplyId === MENU_BUTTON_IDS.POLLS) {
-            await startPollsFlow(from)
-            return NextResponse.json({ success: true })
-          }
-          if (buttonReplyId === MENU_BUTTON_IDS.BACK) {
-            await sendWhatsAppMenuInteractive(from)
-            return NextResponse.json({ success: true })
-          }
+        // Main menu via interactive list/button reply
+        const menuReplyId = listReplyId || buttonReplyId
+        if (menuReplyId && MENU_ID_SET.has(menuReplyId)) {
+          const handled = await handleMenuId(from, menuReplyId)
+          if (handled) return NextResponse.json({ success: true })
         }
 
         // Poll picker list -> start poll answers
