@@ -111,18 +111,11 @@ service cloud.firestore {
     }
 
     // Incident Reports collection (WhatsApp evidence intake)
+    // Creates/updates come from the WhatsApp webhook via Firebase Admin SDK
+    // (Admin bypasses these rules). Client access is admin-only.
     match /incidentReports/{reportId} {
-      // Allow webhook/server writes without auth, with strict field validation
-      allow create: if request.resource.data.keys().hasAll(['source', 'reporterPhone', 'status']) &&
-                     request.resource.data.source is string &&
-                     request.resource.data.source == 'whatsapp' &&
-                     request.resource.data.reporterPhone is string &&
-                     request.resource.data.reporterPhone.size() > 0 &&
-                     request.resource.data.status is string;
-      // Only admins can read or update incident reports
-      allow read: if isAdmin();
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow read, update, delete: if isAdmin();
+      allow create: if false;
     }
 
     // Products collection

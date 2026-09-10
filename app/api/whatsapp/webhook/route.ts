@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
-  createIncidentReport,
   getPetitions,
   getSurveyById,
   getSurveys,
@@ -8,7 +7,7 @@ import {
   signPetition,
   submitSurveyResponse,
 } from '@/lib/firebase/firestore'
-import { createNewsletterSubscriptionAdmin, uploadBufferToStorage } from '@/lib/firebase/admin'
+import { createNewsletterSubscriptionAdmin, createIncidentReportAdmin, uploadBufferToStorage } from '@/lib/firebase/admin'
 import {
   getWhatsAppSession,
   hasPollVoted,
@@ -272,7 +271,7 @@ async function submitReportDraft(
   }
 ): Promise<string> {
   const values = draft.values
-  return createIncidentReport({
+  return createIncidentReportAdmin({
     source: 'whatsapp',
     reporterPhone: from,
     messageId: options?.messageId,
@@ -1362,7 +1361,7 @@ export async function POST(request: NextRequest) {
         } catch (error: any) {
           console.error('Error saving WhatsApp image report:', error)
           try {
-            await createIncidentReport({
+            await createIncidentReportAdmin({
               source: 'whatsapp',
               reporterPhone: from,
               messageId: message.id || undefined,

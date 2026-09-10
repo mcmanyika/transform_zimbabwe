@@ -115,6 +115,50 @@ export async function createNewsletterSubscriptionAdmin(
   return { id: normalized, alreadySubscribed: false }
 }
 
+function omitUndefined<T extends Record<string, unknown>>(data: T): Partial<T> {
+  const out: Partial<T> = {}
+  for (const [key, value] of Object.entries(data)) {
+    if (value !== undefined) {
+      ;(out as Record<string, unknown>)[key] = value
+    }
+  }
+  return out
+}
+
+/**
+ * Create an incident report from the WhatsApp webhook (Admin SDK bypasses rules).
+ */
+export async function createIncidentReportAdmin(
+  data: Record<string, unknown>
+): Promise<string> {
+  const db = getAdminDb()
+  const docRef = db.collection('incidentReports').doc()
+  const now = new Date()
+  const payload = omitUndefined({
+    ...data,
+    id: docRef.id,
+    createdAt: now,
+    updatedAt: now,
+  })
+  await docRef.set(payload)
+  return docRef.id
+}
+
+/**
+ * Update an incident report from the WhatsApp webhook (Admin SDK bypasses rules).
+ */
+export async function updateIncidentReportAdmin(
+  reportId: string,
+  data: Record<string, unknown>
+): Promise<void> {
+  const db = getAdminDb()
+  const payload = omitUndefined({
+    ...data,
+    updatedAt: new Date(),
+  })
+  await db.collection('incidentReports').doc(reportId).update(payload)
+}
+
 export async function uploadBufferToStorage(
   buffer: Buffer,
   storagePath: string,

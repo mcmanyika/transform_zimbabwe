@@ -3483,12 +3483,15 @@ export async function createIncidentReport(
   const reportRef = doc(collection(db, 'incidentReports'))
 
   try {
-    await setDoc(reportRef, {
-      ...data,
+    const payload: Record<string, unknown> = {
       id: reportRef.id,
       createdAt: Timestamp.now(),
       updatedAt: Timestamp.now(),
-    })
+    }
+    for (const [key, value] of Object.entries(data)) {
+      if (value !== undefined) payload[key] = value
+    }
+    await setDoc(reportRef, payload)
     return reportRef.id
   } catch (error: any) {
     console.error('Error creating incident report:', error)
