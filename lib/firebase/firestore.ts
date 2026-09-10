@@ -17,7 +17,8 @@ import {
   increment,
 } from 'firebase/firestore'
 import { db } from './config'
-import type { UserProfile, Donation, Membership, ContactSubmission, Purchase, Product, UserRole, News, Video, CartItem, VolunteerApplication, VolunteerApplicationStatus, Petition, PetitionSignature, ShipmentStatus, NewsletterSubscription, Banner, GalleryCategory, GalleryImage, Survey, SurveyResponse, MembershipApplication, MembershipApplicationStatus, AdminNotification, NotificationType, NotificationAudience, EmailLog, EmailType, EmailStatus, EmailSuppression, EmailSuppressionReason, Leader, Organization, SiteLink, SiteLinkSection, CountryPhoneCode, PublicHearing, PublicHearingStatus, IncidentReport, BillProposal, BillProposalStatus, BillProposalSupport, Referral, ReferralStatus, Resource, EmailDraft, EmailDraftContext, TwitterEmbedPost, ViolenceInstigatorSubmission, InboundEmail, PaymentMethod, YouthProfile, YouthMission, YouthMissionSubmission } from '@/types'
+import type { UserProfile, Donation, Membership, ContactSubmission, Purchase, Product, UserRole, News, Video, CartItem, VolunteerApplication, VolunteerApplicationStatus, Petition, PetitionSignature, ShipmentStatus, NewsletterSubscription, Banner, GalleryCategory, GalleryImage, Survey, SurveyResponse, MembershipApplication, MembershipApplicationStatus, AdminNotification, NotificationType, NotificationAudience, EmailLog, EmailType, EmailStatus, EmailSuppression, EmailSuppressionReason, Leader, Organization, SiteLink, SiteLinkSection, CountryPhoneCode, PublicHearing, PublicHearingStatus, IncidentReport, BillProposal, BillProposalStatus, BillProposalSupport, Referral, ReferralStatus, Resource, EmailDraft, EmailDraftContext, TwitterEmbedPost, ViolenceInstigatorSubmission, InboundEmail, PaymentMethod, YouthProfile, YouthMission, YouthMissionSubmission, LandingSectionKey, LandingSectionSettings } from '@/types'
+import { LANDING_SECTION_KEYS } from '@/types'
 import {
   createPartyEvent as createPartyEventModule,
   createPartyInterestSubmission as createPartyInterestSubmissionModule,
@@ -3320,6 +3321,69 @@ export async function getSiteLinks(
   }
 }
 
+// ─── Landing section visibility (homepage) ─────────────────────────────────────
+
+const LANDING_SECTIONS_DOC = 'landingSections'
+
+export function defaultLandingSectionSettings(): LandingSectionSettings {
+  const sections = {} as Record<LandingSectionKey, boolean>
+  for (const key of LANDING_SECTION_KEYS) {
+    sections[key] = true
+  }
+  return { sections }
+}
+
+export async function getLandingSectionSettings(): Promise<LandingSectionSettings> {
+  const defaults = defaultLandingSectionSettings()
+  if (!db) return defaults
+
+  try {
+    const snap = await getDoc(doc(db, 'siteSettings', LANDING_SECTIONS_DOC))
+    if (!snap.exists()) return defaults
+
+    const data = snap.data() || {}
+    const stored = (data.sections || {}) as Partial<Record<LandingSectionKey, boolean>>
+    const sections = {} as Record<LandingSectionKey, boolean>
+    for (const key of LANDING_SECTION_KEYS) {
+      sections[key] = stored[key] !== false
+    }
+    return {
+      sections,
+      updatedAt: data.updatedAt ? toDate(data.updatedAt) : undefined,
+      updatedBy: data.updatedBy || undefined,
+    }
+  } catch (error) {
+    console.error('Error loading landing section settings:', error)
+    return defaults
+  }
+}
+
+export async function updateLandingSectionSettings(
+  partial: Partial<Record<LandingSectionKey, boolean>>,
+  updatedBy?: string
+): Promise<LandingSectionSettings> {
+  const dbRef = requireDb()
+  const current = await getLandingSectionSettings()
+  const sections = { ...current.sections, ...partial }
+  const payload: LandingSectionSettings = {
+    sections,
+    updatedAt: new Date(),
+    updatedBy: updatedBy || current.updatedBy,
+  }
+
+  await setDoc(
+    doc(dbRef, 'siteSettings', LANDING_SECTIONS_DOC),
+    {
+      sections,
+      updatedAt: Timestamp.now(),
+      ...(updatedBy ? { updatedBy } : {}),
+    },
+    { merge: true }
+  )
+
+  return payload
+}
+
 // ─── Country Phone Codes ───────────────────────────────────────────────────────
 
 export async function getCountryPhoneCodes(activeOnly: boolean = true): Promise<CountryPhoneCode[]> {
@@ -3522,6 +3586,46 @@ export async function updateIncidentReport(
   if (data.errorMessage !== undefined) updateData.errorMessage = data.errorMessage
 
   await updateDoc(doc(requireDb(), 'incidentReports', reportId), updateData)
+}
+
+export async function getIncidentReports(): Promise<IncidentReport[]> {
+  const db = requireDb()
+  try {
+    const q = query(collection(db, 'incidentReports'), orderBy('createdAt', 'desc'))
+    const snapshot = await getDocs(q)
+    return snapshot.docs.map((d) => {
+      const data = d.data()
+      return {
+        id: d.id,
+        source: data.source || 'whatsapp',
+        reporterPhone: data.reporterPhone || '',
+        messageId: data.messageId,
+        whatsappMediaId: data.whatsappMediaId,
+        whatsappMediaUrl: data.whatsappMediaUrl,
+        mediaMimeType: data.mediaMimeType,
+        mediaSha256: data.mediaSha256,
+        mediaFileSize: data.mediaFileSize,
+        mediaUrl: data.mediaUrl,
+        storagePath: data.storagePath,
+        caption: data.caption,
+        location: data.location,
+        incidentDate: data.incidentDate,
+        incidentTime: data.incidentTime,
+        description: data.description,
+        status: data.status || 'new',
+        errorMessage: data.errorMessage,
+        createdAt: toDate(data.createdAt),
+        updatedAt: toDate(data.updatedAt),
+      } as IncidentReport
+    })
+  } catch (error) {
+    console.error('Error loading incident reports:', error)
+    throw error
+  }
+}
+
+export async function deleteIncidentReport(reportId: string): Promise<void> {
+  await deleteDoc(doc(requireDb(), 'incidentReports', reportId))
 }
 
 // ─── Referral Operations ──────────────────────────────────────────────────────

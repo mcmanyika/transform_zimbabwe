@@ -196,6 +196,12 @@ const adminContentItems: NavItem[] = [
   { href: '/dashboard/admin/party', label: 'Political Party', icon: <IconClipboard />, description: 'Manage party launch module' },
   { href: '/dashboard/admin/party-nominations', label: 'Party Nominations', icon: <IconClipboard />, description: 'Review nominations and voting' },
   { href: '/dashboard/admin/banners', label: 'Banners', icon: <IconFlag />, description: 'Hero banners' },
+  {
+    href: '/dashboard/admin/landing-sections',
+    label: 'Landing Sections',
+    icon: <IconFlag />,
+    description: 'Show or hide homepage blocks',
+  },
   { href: '/dashboard/admin/gallery', label: 'Gallery', icon: <IconPhoto />, description: 'Image gallery' },
   { href: '/dashboard/admin/leadership', label: 'Leadership', icon: <IconUserGroup />, description: 'Leadership team' },
   { href: '/dashboard/admin/twitter-embeds', label: 'X Embeds', icon: <IconTwitter />, description: 'Live Twitter/X feed' },
@@ -204,6 +210,12 @@ const adminContentItems: NavItem[] = [
     label: 'Violence posts',
     icon: <IconTwitter />,
     description: 'Public X links — review & activate',
+  },
+  {
+    href: '/dashboard/admin/incident-reports',
+    label: 'Incident Reports',
+    icon: <IconFlag />,
+    description: 'WhatsApp violation reports',
   },
 ]
 

@@ -539,6 +539,60 @@ export interface SiteLink {
   updatedAt: Timestamp | Date
 }
 
+/** Homepage content blocks that admins can show/hide */
+export type LandingSectionKey =
+  | 'hero'
+  | 'introVideo'
+  | 'declaration'
+  | 'billDownload'
+  | 'donate'
+  | 'reportViolation'
+  | 'cta'
+  | 'newsletter'
+  | 'articles'
+  | 'affiliates'
+  | 'gallery'
+  | 'twitterEmbed'
+  | 'chatbot'
+
+export const LANDING_SECTION_KEYS: LandingSectionKey[] = [
+  'hero',
+  'introVideo',
+  'declaration',
+  'billDownload',
+  'donate',
+  'reportViolation',
+  'cta',
+  'newsletter',
+  'articles',
+  'affiliates',
+  'gallery',
+  'twitterEmbed',
+  'chatbot',
+]
+
+export const LANDING_SECTION_LABELS: Record<LandingSectionKey, string> = {
+  hero: 'Hero banner',
+  introVideo: 'Intro video',
+  declaration: 'National Referendum Declaration',
+  billDownload: 'Amendment Bill download',
+  donate: 'Donate appeal',
+  reportViolation: 'Report Violation (WhatsApp)',
+  cta: 'Ready to Make a Difference CTA',
+  newsletter: 'Email newsletter',
+  articles: 'Recent articles',
+  affiliates: 'Affiliated organizations',
+  gallery: 'Gallery',
+  twitterEmbed: 'Floating X / Twitter feed',
+  chatbot: 'Chatbot',
+}
+
+export interface LandingSectionSettings {
+  sections: Record<LandingSectionKey, boolean>
+  updatedAt?: Timestamp | Date
+  updatedBy?: string
+}
+
 export interface CountryPhoneCode {
   id: string
   iso2: string

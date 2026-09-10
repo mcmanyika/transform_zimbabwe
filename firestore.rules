@@ -527,6 +527,12 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Site settings (landing section toggles, etc.)
+    match /siteSettings/{docId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
     // Country phone codes collection (global phone dropdown)
     match /countryPhoneCodes/{codeId} {
       // Public website/forms can read active country codes

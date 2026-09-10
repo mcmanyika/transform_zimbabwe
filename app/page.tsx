@@ -9,8 +9,8 @@ import DonationModal from './components/DonationModal';
 import Chatbot from './components/Chatbot';
 import TwitterEmbed from './components/TwitterEmbed';
 import Footer from './components/Footer';
-import { getGalleryImages, getOrganizations, getVideos, getNews, trackDownload, getDownloadCount } from '@/lib/firebase/firestore';
-import type { GalleryImage, Organization, Video, News } from '@/types';
+import { getGalleryImages, getOrganizations, getVideos, getNews, trackDownload, getDownloadCount, getLandingSectionSettings, defaultLandingSectionSettings } from '@/lib/firebase/firestore'
+import type { GalleryImage, Organization, Video, News, LandingSectionKey } from '@/types'
 
 const fallbackOrganizations = [
   'Transform Zimbabwe',
@@ -61,21 +61,33 @@ export default function Home() {
   const [donationPrefillMessage, setDonationPrefillMessage] = useState('')
   const [recentArticles, setRecentArticles] = useState<News[]>([])
   const [articlesLoading, setArticlesLoading] = useState(true)
+  const [sections, setSections] = useState<Record<LandingSectionKey, boolean>>(
+    () => defaultLandingSectionSettings().sections
+  )
+  const [sectionsReady, setSectionsReady] = useState(false)
 
   // Declaration cards scroll-in animation
   const declarationCardsRef = useRef<HTMLDivElement>(null)
   const [cardsVisible, setCardsVisible] = useState(false)
 
   useEffect(() => {
+    void (async () => {
+      const data = await getLandingSectionSettings()
+      setSections(data.sections)
+      setSectionsReady(true)
+    })()
+  }, [])
+
+  useEffect(() => {
     const el = declarationCardsRef.current
-    if (!el) return
+    if (!el || !sections.declaration) return
     const observer = new IntersectionObserver(
       ([entry]) => { if (entry.isIntersecting) { setCardsVisible(true); observer.disconnect() } },
       { threshold: 0.15 }
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
+  }, [sections.declaration])
 
   useEffect(() => {
     // Handle hash navigation to open modal
@@ -97,9 +109,13 @@ export default function Home() {
     return () => window.removeEventListener('hashchange', handleHashChange)
   }, [])
 
-
-
   useEffect(() => {
+    if (!sectionsReady) return
+    if (!sections.gallery) {
+      setGalleryLoading(false)
+      setGalleryImages([])
+      return
+    }
     const loadGallery = async () => {
       try {
         setGalleryLoading(true)
@@ -116,10 +132,11 @@ export default function Home() {
         setGalleryLoading(false)
       }
     }
-    loadGallery()
-  }, [])
+    void loadGallery()
+  }, [sectionsReady, sections.gallery])
 
   useEffect(() => {
+    if (!sectionsReady || !sections.affiliates) return
     const loadOrganizations = async () => {
       try {
         const orgs = await getOrganizations(true)
@@ -128,10 +145,11 @@ export default function Home() {
         console.error('Error loading organizations:', error)
       }
     }
-    loadOrganizations()
-  }, [])
+    void loadOrganizations()
+  }, [sectionsReady, sections.affiliates])
 
   useEffect(() => {
+    if (!sectionsReady || !sections.introVideo) return
     const loadIntroVideo = async () => {
       try {
         const videos = await getVideos(true)
@@ -142,15 +160,21 @@ export default function Home() {
         console.error('Error loading intro video:', error)
       }
     }
-    loadIntroVideo()
-  }, [])
-
-
-  useEffect(() => {
-    getDownloadCount('amendment-bill-no3').then(setBillDownloadCount)
-  }, [])
+    void loadIntroVideo()
+  }, [sectionsReady, sections.introVideo])
 
   useEffect(() => {
+    if (!sectionsReady || !sections.billDownload) return
+    void getDownloadCount('amendment-bill-no3').then(setBillDownloadCount)
+  }, [sectionsReady, sections.billDownload])
+
+  useEffect(() => {
+    if (!sectionsReady) return
+    if (!sections.articles) {
+      setArticlesLoading(false)
+      setRecentArticles([])
+      return
+    }
     const loadRecentArticles = async () => {
       try {
         setArticlesLoading(true)
@@ -164,7 +188,7 @@ export default function Home() {
       }
     }
     void loadRecentArticles()
-  }, [])
+  }, [sectionsReady, sections.articles])
 
   const handleBillDownload = async () => {
     try {
@@ -223,19 +247,32 @@ export default function Home() {
 
   const introVideoId = introVideo?.youtubeVideoId || fallbackIntroVideoId
   const introVideoTitle = introVideo?.title || 'DCP Launch Video'
+  const show = (key: LandingSectionKey) => sectionsReady && sections[key]
 
   return (
     <main className="min-h-screen bg-white text-slate-900">
       <Header onDonateClick={() => openDonationModal()} onContactClick={() => setContactOpen(true)} startAtBottom />
 
-      <div className="hidden md:block">
-        <HeroSection />
-      </div>
+      {!sectionsReady ? (
+        <div className="relative z-10 flex min-h-[50vh] items-center justify-center bg-white pt-20">
+          <div
+            className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-900"
+            aria-label="Loading"
+          />
+        </div>
+      ) : (
+        <>
+      {show('hero') && (
+        <div className="hidden md:block">
+          <HeroSection />
+        </div>
+      )}
 
       {/* All content below hero - sits above hero with z-index */}
-      <div className="relative z-10 pt-20 md:pt-0">
+      <div className={`relative z-10 pt-20 ${show('hero') ? 'md:pt-0' : ''}`}>
 
         {/* YouTube Intro Video */}
+        {show('introVideo') && (
         <section className="bg-slate-50 py-12 sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-black shadow-lg">
@@ -252,8 +289,10 @@ export default function Home() {
             </div>
           </div>
         </section>
+        )}
 
         {/* National Referendum Declaration */}
+        {show('declaration') && (
         <section id="updates" className="bg-white py-16 sm:py-20 border-b border-slate-200">
           <div className="mx-auto max-w-5xl px-4 sm:px-6">
             <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
@@ -319,8 +358,10 @@ Contact:`)}`}
             </div>
           </div>
         </section>
+        )}
 
         {/* Civic Engagement Stripe */}
+        {show('billDownload') && (
         <section className="bg-gradient-to-r from-blue-950 via-blue-900 to-blue-800 py-8 sm:py-10">
           <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
             <div className="mb-3 flex justify-center">
@@ -359,8 +400,10 @@ Contact:`)}`}
             )}
           </div>
         </section>
+        )}
 
         {/* Donate Appeal */}
+        {show('donate') && (
         <section id="donate-section" className="bg-slate-50 py-10 sm:py-16">
           <div className="mx-auto max-w-5xl px-4 sm:px-6">
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -432,8 +475,47 @@ Contact:`)}`}
             </div>
           </div>
         </section>
+        )}
+
+        {/* NCRMAI Report Violation — WhatsApp */}
+        {show('reportViolation') && (
+        <section id="report-violation-section" className="bg-slate-950">
+          <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+            <div className="overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/40">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/ncrmai-report-violation-banner.png"
+                alt="NCRMAI Report Violation — report intimidation or brutality safely on WhatsApp"
+                className="block h-auto w-full"
+              />
+              <div className="flex flex-col gap-4 bg-slate-900 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#25D366]">
+                    NCRMAI
+                  </p>
+                  <p className="mt-1 text-sm text-slate-300 sm:text-base">
+                    Report intimidation or brutality safely via WhatsApp.
+                  </p>
+                </div>
+                <a
+                  href={`https://wa.me/${(process.env.NEXT_PUBLIC_WHATSAPP_BUSINESS_PHONE || '').replace(/\D/g, '')}?text=${encodeURIComponent('Report Violation')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-[#25D366] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#20bd5a]"
+                >
+                  <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+                  </svg>
+                  Report on WhatsApp
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+        )}
 
         {/* CTA Section */}
+        {show('cta') && (
         <section id="cta-section" className="bg-gradient-to-r from-blue-950 via-blue-900 to-blue-800 py-8 text-white sm:py-12">
           <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
             <h2 className="mb-3 text-2xl font-bold sm:text-3xl md:text-4xl">Ready to Make a Difference?</h2>
@@ -456,8 +538,10 @@ Contact:`)}`}
             </div>
           </div>
         </section>
+        )}
 
         {/* Email subscription */}
+        {show('newsletter') && (
         <section id="newsletter-section" className="bg-white py-10 sm:py-14 border-t border-slate-200">
           <div className="mx-auto max-w-3xl px-4 sm:px-6">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-8 sm:px-10 sm:py-10 text-center">
@@ -510,8 +594,10 @@ Contact:`)}`}
             </div>
           </div>
         </section>
+        )}
 
         {/* Recent Articles */}
+        {show('articles') && (
         <section className="border-t border-slate-200 bg-white py-12 sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -581,8 +667,10 @@ Contact:`)}`}
             )}
           </div>
         </section>
+        )}
 
         {/* Affiliated Organizations Section */}
+        {show('affiliates') && (
         <section id="affiliates-section" className="bg-white py-10 sm:py-14 border-t border-slate-200">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mb-8 text-center sm:mb-10">
@@ -643,9 +731,10 @@ Contact:`)}`}
             </div>
           </div>
         </section>
+        )}
 
         {/* Gallery Section */}
-        {!galleryLoading && galleryImages.length > 0 && (
+        {show('gallery') && !galleryLoading && galleryImages.length > 0 && (
           <section id="gallery-section" className="bg-slate-900 pt-px">
 
             {/* Full-width image grid */}
@@ -890,18 +979,22 @@ Contact:`)}`}
         <Footer />
       </div>{/* End content wrapper */}
 
+      {/* Chatbot */}
+      {show('chatbot') && <Chatbot hideWhatsApp />}
+
+      {/* Floating Twitter/X Live Feed */}
+      {show('twitterEmbed') && (
+        <TwitterEmbed hideAtSelectors={['#gallery-section', '#donate-section', '#cta-section', '#newsletter-section', '#report-violation-section']} />
+      )}
+        </>
+      )}
+
       {/* Donation Modal */}
       <DonationModal
         isOpen={donationModalOpen}
         onClose={closeDonationModal}
         initialMessage={donationPrefillMessage}
       />
-
-      {/* Chatbot */}
-      <Chatbot hideWhatsApp />
-
-      {/* Floating Twitter/X Live Feed */}
-      <TwitterEmbed hideAtSelectors={['#gallery-section', '#donate-section', '#cta-section', '#newsletter-section']} />
     </main>
   );
 }
