@@ -259,7 +259,7 @@ function NewsManagement() {
     }
   }
 
-  const categories: NewsCategory[] = ['announcement', 'event', 'update', 'general']
+  const categories: NewsCategory[] = ['announcement', 'event', 'update', 'general', 'press']
 
   if (loading) {
     return (
@@ -456,7 +456,7 @@ function NewsManagement() {
                     >
                       {categories.map((cat) => (
                         <option key={cat} value={cat}>
-                          {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                          {cat === 'press' ? 'Press statement' : cat.charAt(0).toUpperCase() + cat.slice(1)}
                         </option>
                       ))}
                     </select>

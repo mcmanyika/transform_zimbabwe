@@ -248,6 +248,14 @@ export default function Home() {
   const introVideoId = introVideo?.youtubeVideoId || fallbackIntroVideoId
   const introVideoTitle = introVideo?.title || 'DCP Launch Video'
   const show = (key: LandingSectionKey) => sectionsReady && sections[key]
+  const whatsappDigits = (process.env.NEXT_PUBLIC_WHATSAPP_BUSINESS_PHONE || '').replace(/\D/g, '')
+  const whatsappDisplay = !whatsappDigits
+    ? ''
+    : whatsappDigits.length === 11 && whatsappDigits.startsWith('1')
+      ? `+1 ${whatsappDigits.slice(1, 4)} ${whatsappDigits.slice(4, 7)} ${whatsappDigits.slice(7)}`
+      : whatsappDigits.length === 12 && whatsappDigits.startsWith('263')
+        ? `+263 ${whatsappDigits.slice(3, 5)} ${whatsappDigits.slice(5, 8)} ${whatsappDigits.slice(8)}`
+        : `+${whatsappDigits}`
 
   return (
     <main className="min-h-screen bg-white text-slate-900">
@@ -496,9 +504,14 @@ Contact:`)}`}
                   <p className="mt-1 text-sm text-slate-300 sm:text-base">
                     Report intimidation or brutality safely via WhatsApp.
                   </p>
+                  {whatsappDisplay && (
+                    <p className="mt-2 font-mono text-sm font-semibold tracking-wide text-white sm:text-base">
+                      {whatsappDisplay}
+                    </p>
+                  )}
                 </div>
                 <a
-                  href={`https://wa.me/${(process.env.NEXT_PUBLIC_WHATSAPP_BUSINESS_PHONE || '').replace(/\D/g, '')}?text=${encodeURIComponent('Report Violation')}`}
+                  href={`https://wa.me/${whatsappDigits}?text=${encodeURIComponent('Report Violation')}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-[#25D366] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#20bd5a]"

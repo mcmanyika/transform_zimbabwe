@@ -96,7 +96,7 @@ export interface Product {
   updatedAt: Timestamp | Date
 }
 
-export type NewsCategory = 'announcement' | 'event' | 'update' | 'general'
+export type NewsCategory = 'announcement' | 'event' | 'update' | 'general' | 'press'
 
 export interface News {
   id: string
