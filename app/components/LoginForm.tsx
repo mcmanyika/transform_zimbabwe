@@ -36,6 +36,9 @@ export default function LoginForm() {
     if (err.code === 'auth/popup-blocked') {
       return 'Popup was blocked. Please allow popups and try again.'
     }
+    if (err.code === 'auth/unauthorized-domain') {
+      return 'This domain is not authorized for Google sign-in. Add it in Firebase Authentication → Settings → Authorized domains.'
+    }
     return err.message || fallback
   }
 
