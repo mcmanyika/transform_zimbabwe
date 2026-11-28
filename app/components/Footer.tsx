@@ -31,9 +31,6 @@ export default function Footer() {
             <p className="font-display text-sm font-bold uppercase tracking-[0.14em] text-white">
               Transform Zimbabwe
             </p>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-white/65">
-              Move Forward — priorities, statements and events for a working Zimbabwe.
-            </p>
           </div>
 
           <div>
