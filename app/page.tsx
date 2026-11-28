@@ -14,6 +14,7 @@ const quickLinks = [
   { label: 'Our Priorities', href: '/our-work' },
   { label: 'Events', href: '/public-hearings' },
   { label: 'Get Involved', href: '/membership-application' },
+  { label: 'News', href: '/news' },
 ]
 
 export default function Home() {
@@ -152,14 +153,14 @@ export default function Home() {
         id="newsletter"
         className="relative overflow-hidden bg-[#0b2f6b] py-16 sm:py-20"
       >
-        <RevealOnScroll className="relative mx-auto max-w-3xl px-4 text-center sm:px-6">
+        <RevealOnScroll className="relative mx-auto max-w-4xl px-4 text-center sm:px-6">
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">
             Newsletter
           </p>
           <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
             Stay informed
           </h2>
-          <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-white/70 sm:text-base">
+          <p className="mt-4 text-sm leading-relaxed text-white/70 sm:whitespace-nowrap sm:text-base">
             Subscribe for priorities, statements, and event updates from Transform Zimbabwe.
           </p>
 
