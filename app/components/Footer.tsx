@@ -16,6 +16,11 @@ const involveLinks = [
   { id: 'email', label: 'Email Us', url: 'mailto:info@transformzimbabwe.org' },
 ]
 
+const quickLinks = [
+  { id: 'dcp', label: 'DCP', url: 'https://www.dcpzim.com' },
+  { id: 'sungano', label: 'Sungano Ubumbano', url: 'https://sungano-ubumbano.org/' },
+]
+
 const socialLinks = [
   { id: 'x', label: 'X', url: 'https://x.com/TransformZim' },
   { id: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/transformzim' },
@@ -26,17 +31,14 @@ export default function Footer() {
   return (
     <footer className="border-t border-white/10 bg-[#0b2f6b] text-white">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div className="sm:col-span-2 lg:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-3 hover:opacity-90 transition-opacity">
+            <Link href="/" className="inline-flex hover:opacity-90 transition-opacity">
               <img
                 src="/images/logo.png"
                 alt="Transform Zimbabwe"
                 className="h-12 w-12 rounded-full bg-white object-cover shadow-sm"
               />
-              <span className="whitespace-nowrap font-display text-xs font-bold uppercase tracking-[0.14em] text-white">
-                Transform Zimbabwe
-              </span>
             </Link>
           </div>
 
@@ -71,6 +73,26 @@ export default function Footer() {
                       {link.label}
                     </Link>
                   )}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-white/55">
+              Quick Links
+            </h3>
+            <ul className="space-y-3">
+              {quickLinks.map((link) => (
+                <li key={link.id}>
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-white/80 transition hover:text-white"
+                  >
+                    {link.label}
+                  </a>
                 </li>
               ))}
             </ul>
