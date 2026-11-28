@@ -4,7 +4,7 @@ const admin = require('firebase-admin');
 // Try to use application default credentials first
 try {
   admin.initializeApp({
-    projectId: 'defend-constitution-plat-dba4c',
+    projectId: 'transform-zimbabwe',
   });
   console.log('✅ Firebase Admin initialized with application default credentials');
 } catch (error) {

@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { BRAND } from '@/lib/brand'
 
@@ -73,16 +74,58 @@ const socials = [
 ]
 
 export default function HeroSection() {
+  const sectionRef = useRef<HTMLElement>(null)
+  const imageRef = useRef<HTMLImageElement>(null)
+
+  useEffect(() => {
+    const section = sectionRef.current
+    const image = imageRef.current
+    if (!section || !image) return
+
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduceMotion) return
+
+    let frame = 0
+
+    const update = () => {
+      frame = 0
+      const rect = section.getBoundingClientRect()
+      const viewH = window.innerHeight || 1
+      // 0 at top of viewport, 1 when section has scrolled fully past
+      const progress = Math.min(1, Math.max(0, -rect.top / (rect.height + viewH * 0.35)))
+      const shift = progress * 18 // percent of extra image travel
+      image.style.transform = `translate3d(0, ${shift}%, 0) scale(1.12)`
+    }
+
+    const onScroll = () => {
+      if (frame) return
+      frame = window.requestAnimationFrame(update)
+    }
+
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
+
   return (
     <section
+      ref={sectionRef}
       id="intro"
       className="relative flex h-[100svh] min-h-[100svh] w-full items-center justify-start overflow-hidden bg-[#0a1628]"
     >
       <div className="absolute inset-0 overflow-hidden">
         <img
+          ref={imageRef}
           src="/images/banner_2.png"
           alt=""
-          className="absolute inset-0 h-full w-full object-cover object-right"
+          className="absolute inset-0 h-[112%] w-full object-cover object-right will-change-transform"
+          style={{ transform: 'translate3d(0, 0, 0) scale(1.12)' }}
           draggable={false}
         />
       </div>
@@ -110,11 +153,7 @@ export default function HeroSection() {
       </div>
 
       <div className="relative z-10 w-full max-w-6xl px-5 pt-24 text-left sm:px-8 sm:pt-28 lg:px-10">
-        <p className="animate-hero-rise font-display text-[11px] font-semibold uppercase tracking-[0.28em] text-white/70 sm:text-xs [animation-delay:80ms]">
-          Transform Zimbabwe
-        </p>
-
-        <h1 className="animate-hero-rise mt-5 max-w-3xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-5xl md:text-6xl lg:text-7xl [animation-delay:180ms]">
+        <h1 className="animate-hero-rise max-w-3xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-5xl md:text-6xl lg:text-7xl [animation-delay:180ms]">
           Zimbabwe
           <span className="block text-white/95">Moving Forward</span>
         </h1>

@@ -17,6 +17,39 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined)
 
+const CART_STORAGE_KEY = 'tz_cart'
+const LEGACY_CART_STORAGE_KEY = 'dcp_cart'
+
+function readLocalCart(): CartItem[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const savedCart =
+      localStorage.getItem(CART_STORAGE_KEY) || localStorage.getItem(LEGACY_CART_STORAGE_KEY)
+    if (!savedCart) return []
+    const parsedCart = JSON.parse(savedCart)
+    return Array.isArray(parsedCart) ? parsedCart : []
+  } catch (error) {
+    console.error('Error loading cart from localStorage:', error)
+    return []
+  }
+}
+
+function writeLocalCart(items: CartItem[]) {
+  if (typeof window === 'undefined') return
+  try {
+    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items))
+    localStorage.removeItem(LEGACY_CART_STORAGE_KEY)
+  } catch (error) {
+    console.error('Error saving cart to localStorage:', error)
+  }
+}
+
+function clearLocalCart() {
+  if (typeof window === 'undefined') return
+  localStorage.removeItem(CART_STORAGE_KEY)
+  localStorage.removeItem(LEGACY_CART_STORAGE_KEY)
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user, loading: authLoading } = useAuth()
   const [items, setItems] = useState<CartItem[]>([])
@@ -29,11 +62,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (hasLoadedRef.current || typeof window === 'undefined') return
     
     try {
-      const savedCart = localStorage.getItem('dcp_cart')
-      if (savedCart) {
-        const parsedCart = JSON.parse(savedCart)
-        setItems(parsedCart)
-      }
+      setItems(readLocalCart())
       setIsLoaded(true)
       hasLoadedRef.current = true
     } catch (error) {
@@ -53,17 +82,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         const firestoreCart = await getUserCart(user.uid)
         
         // Also check localStorage for items added before login
-        let localCart: CartItem[] = []
-        if (typeof window !== 'undefined') {
-          try {
-            const savedCart = localStorage.getItem('dcp_cart')
-            if (savedCart) {
-              localCart = JSON.parse(savedCart)
-            }
-          } catch (error) {
-            console.error('Error loading local cart:', error)
-          }
-        }
+        const localCart = readLocalCart()
 
         // Merge carts: combine items, preferring Firestore quantities for duplicates
         const mergedCart: CartItem[] = []
@@ -87,15 +106,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         // Save merged cart to Firestore and clear localStorage
         if (mergedCart.length > 0) {
           await saveUserCart(user.uid, mergedCart)
-          if (typeof window !== 'undefined') {
-            localStorage.removeItem('dcp_cart')
-          }
-        } else {
-          // Clear localStorage if cart is empty
-          if (typeof window !== 'undefined') {
-            localStorage.removeItem('dcp_cart')
-          }
         }
+        clearLocalCart()
       } catch (error) {
         console.error('Error loading cart from Firestore:', error)
         // Keep localStorage cart if Firestore fails
@@ -118,31 +130,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
           isSyncingRef.current = true
           await saveUserCart(user.uid, items)
           // Clear localStorage when user is logged in
-          if (typeof window !== 'undefined') {
-            localStorage.removeItem('dcp_cart')
-          }
+          clearLocalCart()
         } catch (error) {
           console.error('Error saving cart to Firestore:', error)
           // Fallback to localStorage if Firestore fails
-          if (typeof window !== 'undefined') {
-            try {
-              localStorage.setItem('dcp_cart', JSON.stringify(items))
-            } catch (e) {
-              console.error('Error saving cart to localStorage:', e)
-            }
-          }
+          writeLocalCart(items)
         } finally {
           isSyncingRef.current = false
         }
       } else {
         // No user - save to localStorage
-        if (typeof window !== 'undefined') {
-          try {
-            localStorage.setItem('dcp_cart', JSON.stringify(items))
-          } catch (error) {
-            console.error('Error saving cart to localStorage:', error)
-          }
-        }
+        writeLocalCart(items)
       }
     }
 

@@ -5,6 +5,20 @@
   },
   "storage": {
     "rules": "storage.rules"
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Transform Zimbabwe",
+        "supportEmail": "mcmanyika@gmail.com",
+        "authorizedRedirectUris": [
+          "https://transform-zimbabwe.firebaseapp.com/__/auth/handler",
+          "https://transform-zimbabwe.web.app/__/auth/handler",
+          "https://auth.transformzimbabwe.org/__/auth/handler",
+          "https://www.transformzimbabwe.org/__/auth/handler"
+        ]
+      }
+    }
   }
 }
-

@@ -2,7 +2,7 @@ const admin = require('firebase-admin');
 
 // Initialize with explicit project ID (will use application default credentials if available)
 admin.initializeApp({
-  projectId: 'defend-constitution-plat-dba4c',
+  projectId: 'transform-zimbabwe',
 });
 
 const db = admin.firestore();

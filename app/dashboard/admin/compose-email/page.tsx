@@ -17,8 +17,8 @@ interface ReplyContext {
   incomingBody: string
 }
 
-const REPLY_CONTEXT_KEY = 'dcp_reply_context'
-const REPLY_DRAFT_KEY = 'dcp_reply_draft'
+const REPLY_CONTEXT_KEY = 'tz_reply_context'
+const REPLY_DRAFT_KEY = 'tz_reply_draft'
 
 interface ParsedRecipient {
   email: string

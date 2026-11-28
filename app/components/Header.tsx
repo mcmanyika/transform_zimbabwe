@@ -63,7 +63,12 @@ export default function Header({ onContactClick }: HeaderProps) {
   return (
     <header className="safe-top fixed left-0 right-0 top-0 z-50 border-b border-white/10 bg-[#0b2f6b] shadow-[0_8px_28px_rgba(7,26,58,0.45)]">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-        <Link href="/" className="shrink-0 hover:opacity-90 transition-opacity">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 hover:opacity-90 transition-opacity">
+          <img
+            src="/images/logo.png"
+            alt="Transform Zimbabwe"
+            className="h-9 w-9 rounded-full bg-white object-cover shadow-sm sm:h-10 sm:w-10"
+          />
           <span className="font-display text-sm font-bold uppercase tracking-[0.12em] text-white sm:text-base">
             Transform Zimbabwe
           </span>

@@ -21,12 +21,12 @@ Call to action:
 - Join Transform Zimbabwe: https://tz.co.zw/
 - Membership application: https://tz.co.zw/membership-application
 - Petitions and civic action: https://tz.co.zw/petitions
-- Contact: contact@tz.co.zw
+- Contact: info@transformzimbabwe.org
 
 Response rules:
 - If asked how to support, always include the website and membership links above.
 - If asked for legal interpretation, give general civic information only (not legal advice).
-- If the request is outside TZ scope, politely direct users to contact@tz.co.zw.
+- If the request is outside TZ scope, politely direct users to info@transformzimbabwe.org.
 - Do not invent facts, people, events, or legal claims.`
 
 interface ConversationMessage {

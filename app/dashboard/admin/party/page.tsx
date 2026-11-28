@@ -86,7 +86,7 @@ function PartyContentEditor() {
           }))
           const rawPageTitle = (landing.pageTitle || '').trim()
           const pageTitle =
-            /^(dcp|wtp|nac)\s*political$/i.test(rawPageTitle)
+            /^(dcp|wtp|nac|tz)\s*political$/i.test(rawPageTitle)
               ? 'NTA Political'
               : landing.pageTitle || ''
           setFormData({

@@ -237,7 +237,7 @@ export default function TermsOfServicePage() {
                 <p className="font-semibold">Transform Zimbabwe (TZ)</p>
                 <p className="mt-1">
                   Email:{' '}
-                  <a href="mailto:contact@tz.co.zw" className="text-blue-600 hover:underline">contact@tz.co.zw</a>
+                  <a href="mailto:info@transformzimbabwe.org" className="text-blue-600 hover:underline">info@transformzimbabwe.org</a>
                 </p>
                 <p className="mt-1">
                   Website:{' '}

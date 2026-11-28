@@ -30,8 +30,8 @@ function getDisplayBody(email: InboundEmail): string {
   return '(No message body)'
 }
 
-const REPLY_CONTEXT_KEY = 'dcp_reply_context'
-const REPLY_DRAFT_KEY = 'dcp_reply_draft'
+const REPLY_CONTEXT_KEY = 'tz_reply_context'
+const REPLY_DRAFT_KEY = 'tz_reply_draft'
 
 function storeReplyContext(email: InboundEmail) {
   sessionStorage.setItem(

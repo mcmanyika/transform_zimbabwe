@@ -165,7 +165,7 @@ function buildCustomEmailHtml({ name: _name, subject, body, htmlBody }: { name: 
                     </p>
                     <p style="font-size:12px;line-height:1.6;margin:0 0 6px;">
                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="#ffffff" style="vertical-align:-2px;margin-right:6px;"><path d="M13.5 8.5h2V6h-2C11.6 6 10 7.6 10 9.5V12H8v2.5h2V20h2.5v-5.5h2.2l.3-2.5h-2.5V9.8c0-.7.3-1.3 1-1.3Z"/></svg>
-                      <a href="https://www.facebook.com" style="color:#ffffff;text-decoration:underline;">Transform Zimbabwe</a>
+                      <a href="https://www.facebook.com/transformzim" style="color:#ffffff;text-decoration:underline;">Transform Zimbabwe</a>
                     </p>
                     <p style="font-size:12px;line-height:1.6;margin:0 0 6px;">
                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="#ffffff" style="vertical-align:-2px;margin-right:6px;"><path d="M18.9 3H22l-6.8 7.8L23 21h-6l-4.7-6.1L6.8 21H3.7l7.3-8.4L1.4 3h6l4.3 5.7L18.9 3Zm-1 16h1.7L6.5 4.9H4.8L17.9 19Z"/></svg>

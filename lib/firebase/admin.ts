@@ -4,20 +4,51 @@ import { randomUUID } from 'crypto'
 
 let adminApp: App | null = null
 
-function getServiceAccount() {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY
+function getServiceAccount(): {
+  projectId?: string
+  clientEmail: string
+  privateKey: string
+} | null {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_KEY?.trim()
   if (!raw) return null
 
-  try {
-    const parsed = JSON.parse(raw)
-    if (parsed.private_key) {
-      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n')
+  const projectId =
+    process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || undefined
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL || undefined
+
+  // Full JSON service account object
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw)
+      if (parsed?.private_key && parsed?.client_email) {
+        return {
+          projectId: parsed.project_id || projectId,
+          clientEmail: parsed.client_email,
+          privateKey: String(parsed.private_key).replace(/\\n/g, '\n'),
+        }
+      }
+    } catch (error) {
+      console.error('Invalid FIREBASE_SERVICE_ACCOUNT_KEY JSON:', error)
+      return null
     }
-    return parsed
-  } catch (error) {
-    console.error('Invalid FIREBASE_SERVICE_ACCOUNT_KEY JSON:', error)
-    return null
   }
+
+  // PEM private key (optionally JSON-string-encoded) + FIREBASE_CLIENT_EMAIL
+  let privateKey = raw
+  if (raw.startsWith('"') && raw.endsWith('"')) {
+    try {
+      privateKey = JSON.parse(raw)
+    } catch {
+      /* keep raw */
+    }
+  }
+  privateKey = privateKey.replace(/\\n/g, '\n')
+
+  if (privateKey.includes('BEGIN PRIVATE KEY') && clientEmail) {
+    return { projectId, clientEmail, privateKey }
+  }
+
+  return null
 }
 
 function getAdminApp(): App {
@@ -28,12 +59,19 @@ function getAdminApp(): App {
   }
 
   const serviceAccount = getServiceAccount()
-  const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
+  const projectId =
+    serviceAccount?.projectId ||
+    process.env.FIREBASE_PROJECT_ID ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
   const storageBucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
 
   if (serviceAccount) {
     adminApp = initializeApp({
-      credential: cert(serviceAccount),
+      credential: cert({
+        projectId: serviceAccount.projectId,
+        clientEmail: serviceAccount.clientEmail,
+        privateKey: serviceAccount.privateKey,
+      }),
       projectId,
       storageBucket,
     })

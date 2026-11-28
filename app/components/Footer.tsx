@@ -13,12 +13,12 @@ const exploreLinks = [
 const involveLinks = [
   { id: 'events', label: 'Events', url: '/public-hearings' },
   { id: 'join', label: 'Get Involved', url: '/membership-application' },
-  { id: 'email', label: 'Email Us', url: 'mailto:contact@tz.co.zw' },
+  { id: 'email', label: 'Email Us', url: 'mailto:info@transformzimbabwe.org' },
 ]
 
 const socialLinks = [
   { id: 'x', label: 'X', url: 'https://x.com/TransformZim' },
-  { id: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/' },
+  { id: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/transformzim' },
   { id: 'youtube', label: 'YouTube', url: 'https://youtube.com/@transformzimbabwe' },
 ]
 
@@ -28,9 +28,16 @@ export default function Footer() {
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2 lg:col-span-1">
-            <p className="font-display text-sm font-bold uppercase tracking-[0.14em] text-white">
-              Transform Zimbabwe
-            </p>
+            <Link href="/" className="inline-flex items-center gap-3 hover:opacity-90 transition-opacity">
+              <img
+                src="/images/logo.png"
+                alt="Transform Zimbabwe"
+                className="h-12 w-12 rounded-full bg-white object-cover shadow-sm"
+              />
+              <span className="whitespace-nowrap font-display text-xs font-bold uppercase tracking-[0.14em] text-white">
+                Transform Zimbabwe
+              </span>
+            </Link>
           </div>
 
           <div>
