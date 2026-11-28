@@ -21,12 +21,12 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  themeColor: '#071a3a',
 }
 
 export const metadata: Metadata = {
   title: 'Transform Zimbabwe',
   description: 'Move Forward — priorities, statements and events',
-  themeColor: '#071a3a',
 }
 
 export default function RootLayout({
