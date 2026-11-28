@@ -274,6 +274,16 @@ export default function HeroSection() {
           ))}
         </div>
       )}
+
+      {/* Scroll cue */}
+      <a
+        href="#updates"
+        className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2 text-white/55 transition hover:text-white/85"
+        aria-label="Scroll to latest updates"
+      >
+        <span className="text-[10px] font-medium uppercase tracking-[0.22em]">Scroll</span>
+        <span className="animate-scroll-cue block h-8 w-px bg-gradient-to-b from-white/80 to-transparent" />
+      </a>
     </section>
   )
 }
