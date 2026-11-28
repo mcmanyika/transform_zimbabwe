@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Defend the Constitution",
-    "slug": "dcp-app",
+    "name": "Transform Zimbabwe",
+    "slug": "transform-zimbabwe",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -12,14 +12,14 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.dcpzim.app"
+      "bundleIdentifier": "com.tz.co.zw.app"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
-      "package": "com.dcpzim.app",
+      "package": "com.tz.co.zw.app",
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false
     },

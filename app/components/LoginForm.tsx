@@ -1,53 +1,152 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRouter, useSearchParams } from 'next/navigation'
 
 export default function LoginForm() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const { signInWithGoogle } = useAuth()
+  const [googleLoading, setGoogleLoading] = useState(false)
+  const { signIn, signInWithGoogle } = useAuth()
   const router = useRouter()
   const searchParams = useSearchParams()
   const returnUrl = searchParams.get('returnUrl') || '/dashboard'
 
-  const handleGoogleSignin = async () => {
+  const mapAuthError = (err: any, fallback: string) => {
+    if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+      return 'Invalid email or password.'
+    }
+    if (err.code === 'auth/too-many-requests') {
+      return 'Too many attempts. Please try again later.'
+    }
+    if (err.code === 'auth/invalid-email') {
+      return 'Please enter a valid email address.'
+    }
+    if (err.code === 'auth/configuration-not-found' || err.message?.includes('configuration-not-found')) {
+      return 'Firebase is not configured. Please check your environment variables in .env.local'
+    }
+    if (err.code === 'auth/popup-closed-by-user') {
+      return 'Sign in was cancelled. Please try again.'
+    }
+    if (err.code === 'auth/popup-blocked') {
+      return 'Popup was blocked. Please allow popups and try again.'
+    }
+    return err.message || fallback
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
     setError('')
     setLoading(true)
     try {
-      await signInWithGoogle()
+      await signIn(email.trim(), password)
       router.push(returnUrl)
     } catch (err: any) {
-      let errorMessage = err.message || 'Failed to sign in with Google'
-
-      if (err.code === 'auth/configuration-not-found' || err.message?.includes('configuration-not-found')) {
-        errorMessage = 'Firebase is not configured. Please check your environment variables in .env.local'
-      } else if (err.code === 'auth/popup-closed-by-user') {
-        errorMessage = 'Sign in was cancelled. Please try again.'
-      } else if (err.code === 'auth/popup-blocked') {
-        errorMessage = 'Popup was blocked. Please allow popups and try again.'
-      }
-
-      setError(errorMessage)
+      setError(mapAuthError(err, 'Failed to sign in'))
     } finally {
       setLoading(false)
     }
   }
 
+  const handleGoogleSignin = async () => {
+    setError('')
+    setGoogleLoading(true)
+    try {
+      await signInWithGoogle()
+      router.push(returnUrl)
+    } catch (err: any) {
+      setError(mapAuthError(err, 'Failed to sign in with Google'))
+    } finally {
+      setGoogleLoading(false)
+    }
+  }
+
+  const fieldClass =
+    'w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-sm text-[#0a1628] outline-none transition placeholder:text-slate-400 focus:border-[#1456c4] focus:bg-white focus:ring-2 focus:ring-[#1456c4]/20'
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Email
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@email.com"
+            className={fieldClass}
+          />
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Password
+            </label>
+            <Link href="/forgot-password" className="text-xs font-medium text-[#1456c4] hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              className={`${fieldClass} pr-12`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-500 hover:text-slate-800"
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading || googleLoading}
+          className="inline-flex w-full items-center justify-center rounded-full bg-[#0b2f6b] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#0a285c] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {loading ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+
+      <div className="relative py-1">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-slate-200" />
+        </div>
+        <div className="relative flex justify-center text-xs uppercase tracking-wider">
+          <span className="bg-white px-3 text-slate-400">Or</span>
+        </div>
+      </div>
+
       <button
         type="button"
         onClick={handleGoogleSignin}
-        disabled={loading}
-        className="flex w-full items-center justify-center gap-3 rounded-lg border-2 border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
+        disabled={loading || googleLoading}
+        className="flex w-full items-center justify-center gap-3 rounded-full border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -67,12 +166,8 @@ export default function LoginForm() {
             d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
           />
         </svg>
-        {loading ? 'Signing in...' : 'Continue with Google'}
+        {googleLoading ? 'Signing in…' : 'Continue with Google'}
       </button>
-
-      <p className="text-center text-xs text-slate-500">
-        Sign in with your Gmail or Google account.
-      </p>
     </div>
   )
 }

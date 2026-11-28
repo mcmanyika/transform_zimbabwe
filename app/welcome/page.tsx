@@ -61,15 +61,15 @@ function WelcomeContent() {
           <Link href="/">
             <img
               src="/images/logo.png"
-              alt="DCP Logo"
+              alt="Transform Zimbabwe Logo"
               className="mx-auto mb-6 h-16 w-16 rounded-lg object-contain hover:opacity-80 transition-opacity cursor-pointer"
             />
           </Link>
           <h1 className="text-2xl sm:text-3xl font-bold">
-            Welcome to the Defend the Constitution Platform
+            Welcome to Transform Zimbabwe
           </h1>
           <p className="mt-3 text-sm text-slate-400">
-            &ldquo;Defending the Constitution is Defending Our Future&rdquo;
+            &ldquo;Move Forward — Let us together make the country work.&rdquo;
           </p>
         </div>
       </div>
@@ -82,21 +82,18 @@ function WelcomeContent() {
           </p>
 
           <p className="text-base text-slate-700 leading-relaxed mb-6">
-            Thank you for joining the <strong>Defend the Constitution Platform (DCP)</strong>.
+            Thank you for joining <strong>Transform Zimbabwe (TZ)</strong>.
           </p>
 
           <p className="text-base text-slate-700 leading-relaxed mb-6">
-            By choosing to become part of this Platform, you have joined a community of citizens
-            committed to a simple but profound principle:{' '}
-            <strong className="text-slate-900">Zimbabwe must be governed according to its Constitution.</strong>
+            By becoming part of this movement, you have joined citizens committed to a simple conviction:{' '}
+            <strong className="text-slate-900">Zimbabwe can move forward when we lead with integrity and make the country work.</strong>
           </p>
 
           <p className="text-base text-slate-700 leading-relaxed mb-6">
-            The DCP is a non-partisan, citizen-anchored constitutional movement. We do not exist to
-            compete for political office, but to protect the rules that make democratic politics
-            possible. Our work is guided by the People&rsquo;s Resolution &mdash; the shared commitment
-            that constitutional legitimacy, popular sovereignty, and the rule of law must remain the
-            foundation of our national life.
+            Transform Zimbabwe is a values-driven political party building a new culture of inclusive
+            politics based on goodwill, trust, and integrity. We organise across the nation to renew
+            our democracy, strengthen constitutional governance, and put people at the centre of public life.
           </p>
 
           <p className="text-base text-slate-700 leading-relaxed mb-4">
@@ -105,10 +102,10 @@ function WelcomeContent() {
 
           <ul className="mb-6 space-y-3">
             {[
-              'Defend constitutional term limits and democratic safeguards',
-              'Promote full implementation of the Constitution',
-              'Support lawful civic participation and public accountability',
-              'Build a culture of constitutionalism across society',
+              'Build accountable, values-based leadership',
+              'Defend constitutional democracy and credible elections',
+              'Organise communities for peaceful, inclusive politics',
+              'Help make Zimbabwe work for every citizen',
             ].map((item, i) => (
               <li key={i} className="flex items-start gap-3">
                 <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
@@ -122,16 +119,15 @@ function WelcomeContent() {
           </ul>
 
           <p className="text-base text-slate-700 leading-relaxed mb-6">
-            We encourage you to stay engaged, participate in programmes and dialogues in your
-            community, and share accurate information from our official platforms. The strength of
-            this movement lies not in personalities, but in citizens acting together in defence of a
-            common national covenant.
+            We encourage you to stay engaged, participate in programmes in your community, and share
+            accurate information from our official platforms. The strength of this movement lies in
+            citizens acting together for national renewal.
           </p>
 
           {/* Highlight Quote */}
           <div className="mb-6 rounded-lg border-l-4 border-emerald-500 bg-emerald-50 py-4 px-5">
             <p className="text-base sm:text-lg font-semibold italic text-slate-900">
-              Defending the Constitution is defending our future.
+              Let us together make the country work.
             </p>
           </div>
 
@@ -144,9 +140,9 @@ function WelcomeContent() {
           {/* Signature */}
           <div className="mb-8 border-t border-slate-100 pt-6">
             <p className="text-base text-slate-700 mb-1">Warm regards,</p>
-            <p className="text-base font-bold text-slate-900">Senator Jameson Zvidzai Timba</p>
-            <p className="text-sm text-slate-500">Convenor</p>
-            <p className="text-sm text-slate-500">Defend the Constitution Platform (DCP)</p>
+            <p className="text-base font-bold text-slate-900">Jacob Ngarivhume</p>
+            <p className="text-sm text-slate-500">President</p>
+            <p className="text-sm text-slate-500">Transform Zimbabwe (TZ)</p>
           </div>
 
           {/* CTA Buttons */}
@@ -185,7 +181,7 @@ function WelcomeContent() {
       {/* Footer */}
       <div className="border-t bg-slate-100 py-6 text-center">
         <p className="text-xs text-slate-500">
-          &copy; {new Date().getFullYear()} Defend the Constitution Platform. All rights reserved.
+          &copy; {new Date().getFullYear()} Transform Zimbabwe. All rights reserved.
         </p>
       </div>
     </div>

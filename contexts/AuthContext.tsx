@@ -88,7 +88,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             // Auto-generate referral code for existing users who don't have one
             if (!profile.referralCode) {
               try {
-                const newCode = await generateReferralCode()
+                const fallback = `TZ-${Math.random().toString(36).slice(2, 7).toUpperCase()}`
+                const newCode = await Promise.race([
+                  generateReferralCode(),
+                  new Promise<string>((resolve) => setTimeout(() => resolve(fallback), 2500)),
+                ])
                 await setDoc(doc(db, 'users', user.uid), { referralCode: newCode }, { merge: true })
                 profile.referralCode = newCode
               } catch (e) {
@@ -169,19 +173,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password)
     const user = userCredential.user
 
-    // Send verification email
-    await sendEmailVerification(user)
+    // Non-blocking: verification email should never freeze signup.
+    void sendEmailVerification(user).catch((err) => {
+      console.warn('Could not send verification email:', err)
+    })
 
-    // Look up referrer if a referral code was provided
+    // Look up referrer if a referral code was provided (non-critical)
     let referrerUser: UserProfile | null = null
     if (referralCode) {
       try {
-        referrerUser = await getUserByReferralCode(referralCode)
+        referrerUser = await Promise.race([
+          getUserByReferralCode(referralCode),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+        ])
       } catch { /* non-critical */ }
     }
 
-    // Create user profile in Firestore
-    const newReferralCode = await generateReferralCode()
+    // Prefer a generated code, but don't hang signup if Firestore is slow.
+    let newReferralCode = `TZ-${Math.random().toString(36).slice(2, 7).toUpperCase()}`
+    try {
+      newReferralCode = await Promise.race([
+        generateReferralCode(),
+        new Promise<string>((resolve) => setTimeout(() => resolve(newReferralCode), 2500)),
+      ])
+    } catch {
+      /* keep fallback code */
+    }
+
     const userProfile: UserProfile = {
       uid: user.uid,
       email: user.email!,
@@ -195,10 +213,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ...(referrerUser ? { referredBy: referralCode } : {}),
     }
 
-    await setDoc(doc(db, 'users', user.uid), {
-      ...userProfile,
-      createdAt: new Date(),
-    })
+    try {
+      await setDoc(doc(db, 'users', user.uid), {
+        ...userProfile,
+        createdAt: new Date(),
+      }, { merge: true })
+    } catch (err) {
+      console.error('Could not write user profile during signup:', err)
+      // Still continue — auth account already exists
+    }
     setUserProfile(userProfile)
 
     // Create referral record if referred by someone
@@ -242,8 +265,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } catch { /* non-critical */ }
       }
 
-      // Create new user profile with referral code
-      const newReferralCode = await generateReferralCode()
+      // Create new user profile with referral code (don't hang on uniqueness check)
+      let newReferralCode = `TZ-${Math.random().toString(36).slice(2, 7).toUpperCase()}`
+      try {
+        newReferralCode = await Promise.race([
+          generateReferralCode(),
+          new Promise<string>((resolve) => setTimeout(() => resolve(newReferralCode), 2500)),
+        ])
+      } catch { /* keep fallback */ }
       const userProfile: UserProfile = {
         uid: user.uid,
         email: user.email!,
@@ -257,10 +286,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         referralCode: newReferralCode,
         ...(referrerUser ? { referredBy: referralCode } : {}),
       }
-      await setDoc(doc(db, 'users', user.uid), {
-        ...userProfile,
-        createdAt: new Date(),
-      })
+      try {
+        await setDoc(doc(db, 'users', user.uid), {
+          ...userProfile,
+          createdAt: new Date(),
+        })
+      } catch (err) {
+        console.error('Could not write Google user profile:', err)
+      }
 
       // Create referral record if referred by someone
       if (referrerUser) {

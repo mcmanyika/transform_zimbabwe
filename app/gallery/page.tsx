@@ -9,11 +9,11 @@ import type { GalleryCategory, GalleryImage } from '@/types'
 
 const ITEMS_PER_PAGE = 12
 
-const SITE_URL = 'https://dcpzim.com/gallery'
+const SITE_URL = 'https://tz.co.zw/gallery'
 
 function ShareButtons({ title, size = 'sm' }: { imageUrl?: string; title: string; size?: 'sm' | 'md' }) {
   const [copied, setCopied] = useState(false)
-  const shareText = encodeURIComponent(`${title} – Defend the Constitution Platform`)
+  const shareText = encodeURIComponent(`${title} – Transform Zimbabwe`)
   const shareUrl = encodeURIComponent(SITE_URL)
 
   const btnClass = size === 'sm'

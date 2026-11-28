@@ -70,9 +70,9 @@ const partyFooterUsefulLinks = [
   { label: 'Constitution of Zimbabwe', href: 'https://www.veritaszim.net/node/318', external: true },
 ]
 const partyFooterSocialLinks = [
-  { label: 'X (Platform Updates)', href: 'https://x.com/DCPlatform25' },
+  { label: 'X (Platform Updates)', href: 'https://x.com/TransformZim' },
   { label: 'Facebook (Community)', href: 'https://www.facebook.com/share/1C4G3L4eka/' },
-  { label: 'YouTube (Live & Briefings)', href: 'https://youtube.com/@defendtheconstitutionplatform' },
+  { label: 'YouTube (Live & Briefings)', href: 'https://youtube.com/@transformzimbabwe' },
   { label: 'WhatsApp Channel', href: 'https://whatsapp.com/channel/0029VbCeX3FATRSwXmceVg3z' },
 ]
 const defaultHeroStats: PartyHeroStat[] = [
@@ -203,7 +203,7 @@ function PartyLandingContent() {
     return (fromDb.length ? fromDb : fallback).slice(0, 4)
   }, [content.heroStats])
 
-  // Firestore may still store legacy "DCP Political" / "WTP Political" / "NAC Political" from before rebrand.
+  // Firestore may still store legacy "TZ Political" / "WTP Political" / "NAC Political" from before rebrand.
   const heroPageTitle = useMemo(() => {
     const raw = (content.pageTitle || '').trim()
     if (/^(dcp|wtp|nac)\s*political$/i.test(raw)) return 'NTA Political'
@@ -286,7 +286,7 @@ function PartyLandingContent() {
                 <span>Call Us: +1 469-799-2071</span>
               </p>
               <div className="flex items-center gap-3">
-                <a href="https://x.com/DCPlatform25" target="_blank" rel="noopener noreferrer" className="text-blue-100 hover:text-white" aria-label="X">
+                <a href="https://x.com/TransformZim" target="_blank" rel="noopener noreferrer" className="text-blue-100 hover:text-white" aria-label="X">
                   <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                   </svg>
@@ -296,7 +296,7 @@ function PartyLandingContent() {
                     <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
                   </svg>
                 </a>
-                <a href="https://youtube.com/@defendtheconstitutionplatform" target="_blank" rel="noopener noreferrer" className="text-blue-100 hover:text-white" aria-label="YouTube">
+                <a href="https://youtube.com/@transformzimbabwe" target="_blank" rel="noopener noreferrer" className="text-blue-100 hover:text-white" aria-label="YouTube">
                   <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24">
                     <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
                   </svg>
@@ -472,7 +472,7 @@ function PartyLandingContent() {
           <p className="text-center text-2xl font-bold italic text-slate-900 sm:text-3xl">
             “ Somewhere inside of all of us is the power to change the world. ”
           </p>
-          <p className="mt-2 text-center text-sm text-slate-600">DCP Founding Leadership</p>
+          <p className="mt-2 text-center text-sm text-slate-600">Transform Zimbabwe Leadership</p>
         </div>
       </section>
 

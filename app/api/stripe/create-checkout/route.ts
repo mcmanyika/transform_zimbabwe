@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
             price_data: {
               currency: 'usd',
               product_data: {
-                name: 'Donation to Defend the Constitution Platform',
+                name: 'Donation to Transform Zimbabwe',
                 description: description || 'Support our mission to oppose 2030 agenda',
               },
               unit_amount: Math.round(amount * 100), // Convert to cents
@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
               currency: 'usd',
               product_data: {
                 name: `${tier.charAt(0).toUpperCase() + tier.slice(1)} Membership`,
-                description: `Defend the Constitution Platform - ${tier} tier membership`,
+                description: `Transform Zimbabwe - ${tier} tier membership`,
               },
               unit_amount: Math.round(tierPrices[tier] * 100), // Convert to cents
             },

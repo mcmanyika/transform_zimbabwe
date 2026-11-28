@@ -53,10 +53,10 @@ const CASH_PAYMENT_PLANS = [
   { id: 'professional', label: 'Professional Associations', amount: 250, period: 'yearly' as const },
 ]
 
-const DEFAULT_MEMBERSHIP_EMAIL_SUBJECT = 'Welcome — your DCP membership application has been received'
-const DEFAULT_MEMBERSHIP_EMAIL_BODY = `Thank you for applying to join the Defend the Constitution Platform. We are glad you are here.
+const DEFAULT_MEMBERSHIP_EMAIL_SUBJECT = 'Welcome — your Transform Zimbabwe membership application has been received'
+const DEFAULT_MEMBERSHIP_EMAIL_BODY = `Thank you for applying to join Transform Zimbabwe. We are glad you are here.
 
-Your application has been received. You are now among citizens who share a simple conviction: Zimbabwe must be governed according to its Constitution.
+Your application has been received. You are now among citizens committed to values-driven politics and helping Zimbabwe move forward.
 
 We are honoured to walk this path with you.
 
@@ -255,11 +255,11 @@ export default function AdminMembershipApplicationsPage() {
     const existingNumbers = applications
       .filter(a => a.membershipNumber)
       .map(a => {
-        const match = a.membershipNumber!.match(/DCP-\d{4}-(\d+)/)
+        const match = a.membershipNumber!.match(/(?:TZ|DCP)-\d{4}-(\d+)/)
         return match ? parseInt(match[1], 10) : 0
       })
     const nextNumber = existingNumbers.length > 0 ? Math.max(...existingNumbers) + 1 : 1
-    return `DCP-${year}-${String(nextNumber).padStart(3, '0')}`
+    return `TZ-${year}-${String(nextNumber).padStart(3, '0')}`
   }
 
   const openDetail = (app: MembershipApplication) => {
@@ -544,7 +544,7 @@ export default function AdminMembershipApplicationsPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Membership Applications</h1>
-                <p className="mt-1 text-sm text-slate-500">Review and manage DCP membership applications</p>
+                <p className="mt-1 text-sm text-slate-500">Review and manage Transform Zimbabwe membership applications</p>
               </div>
               <Link
                 href="/dashboard"

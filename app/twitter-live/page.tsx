@@ -104,7 +104,7 @@ export default function TwitterLivePage() {
             Follow latest X Spaces, discussing developments on the Constitution.
           </p>
           <a
-            href="https://x.com/DCPlatform25"
+            href="https://x.com/TransformZim"
             target="_blank"
             rel="noopener noreferrer"
             className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white/10 border border-white/20 px-4 py-2 text-sm font-medium text-white hover:bg-white/20 transition-colors"
@@ -112,7 +112,7 @@ export default function TwitterLivePage() {
             <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
               <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
             </svg>
-            Follow @DCPlatform25
+            Follow @TransformZim
           </a>
         </div>
       </section>

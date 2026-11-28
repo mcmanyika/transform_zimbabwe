@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminDb } from '@/lib/firebase/admin'
+import { BRAND } from '@/lib/brand'
 
-const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || 'https://dcpzim.com').replace(/\/$/, '')
+const SITE_ORIGIN = (process.env.NEXT_PUBLIC_SITE_URL || BRAND.siteOrigin).replace(/\/$/, '')
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 100
 

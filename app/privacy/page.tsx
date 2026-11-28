@@ -31,10 +31,10 @@ export default function PrivacyPolicyPage() {
             {/* Introduction */}
             <div>
               <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
-                The Defend the Constitution Platform (&quot;DCP&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) is committed to
+                Transform Zimbabwe (&quot;TZ&quot;, &quot;we&quot;, &quot;us&quot;, or &quot;our&quot;) is committed to
                 protecting and respecting your privacy. This Privacy Policy explains how we collect, use, store, and
                 protect your personal information when you use our website at{' '}
-                <a href="https://www.dcpzim.com" className="text-blue-600 hover:underline">www.dcpzim.com</a> and
+                <a href="https://www.tz.co.zw" className="text-blue-600 hover:underline">www.tz.co.zw</a> and
                 related services.
               </p>
             </div>
@@ -69,7 +69,7 @@ export default function PrivacyPolicyPage() {
                 <li>To process membership and volunteer applications.</li>
                 <li>To process donations and issue receipts.</li>
                 <li>To manage petition signatures and civic engagement activities.</li>
-                <li>To send you updates, newsletters, and communications related to DCP activities (with your consent).</li>
+                <li>To send you updates, newsletters, and communications related to TZ activities (with your consent).</li>
                 <li>To respond to your enquiries and provide support.</li>
                 <li>To improve our website, services, and user experience.</li>
                 <li>To comply with legal obligations.</li>
@@ -139,7 +139,7 @@ export default function PrivacyPolicyPage() {
               <p className="text-sm leading-relaxed text-slate-600 sm:text-base">
                 We retain your personal data only for as long as necessary to fulfil the purposes for which it was
                 collected, or as required by law. Membership and volunteer application data is retained for the
-                duration of your relationship with DCP. You may request deletion of your account and associated data
+                duration of your relationship with TZ. You may request deletion of your account and associated data
                 at any time.
               </p>
             </div>
@@ -172,14 +172,14 @@ export default function PrivacyPolicyPage() {
                 personal data, please contact us:
               </p>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 sm:text-base">
-                <p className="font-semibold">Defend the Constitution Platform (DCP)</p>
+                <p className="font-semibold">Transform Zimbabwe (TZ)</p>
                 <p className="mt-1">
                   Email:{' '}
-                  <a href="mailto:contact@dcpzim.com" className="text-blue-600 hover:underline">contact@dcpzim.com</a>
+                  <a href="mailto:contact@tz.co.zw" className="text-blue-600 hover:underline">contact@tz.co.zw</a>
                 </p>
                 <p className="mt-1">
                   Website:{' '}
-                  <a href="https://www.dcpzim.com" className="text-blue-600 hover:underline">www.dcpzim.com</a>
+                  <a href="https://www.tz.co.zw" className="text-blue-600 hover:underline">www.tz.co.zw</a>
                 </p>
               </div>
             </div>

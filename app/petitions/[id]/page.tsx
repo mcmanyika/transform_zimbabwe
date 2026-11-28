@@ -270,7 +270,7 @@ export default function PetitionDetailPage() {
                   through peaceful civic means.
                 </p>
                 <p className="mt-3 text-sm leading-relaxed text-slate-800 sm:text-base">
-                  Join the Defend the Constitution Platform in demanding a referendum.
+                  Join Transform Zimbabwe in demanding a referendum.
                 </p>
                 <p className="mt-3 text-sm leading-relaxed text-slate-800 sm:text-base">
                   I support a national referendum before any extension of presidential or parliamentary tenure. No

@@ -15,7 +15,6 @@ export default function ContactForm() {
   const [success, setSuccess] = useState(false)
   const [error, setError] = useState('')
 
-  // Pre-fill form if user is logged in
   useEffect(() => {
     if (user) {
       setFormData((prev) => ({
@@ -32,7 +31,6 @@ export default function ContactForm() {
     setError('')
     setSuccess(false)
 
-    // Validation
     if (!formData.name.trim()) {
       setError('Please enter your name')
       setLoading(false)
@@ -55,7 +53,6 @@ export default function ContactForm() {
     }
 
     try {
-      // Write directly to Firestore from client
       await createContactSubmission({
         name: formData.name.trim(),
         email: formData.email.trim(),
@@ -63,7 +60,6 @@ export default function ContactForm() {
         userId: user?.uid,
       })
 
-      // Create admin notification for new contact message
       try {
         await createNotification({
           type: 'new_contact',
@@ -71,7 +67,9 @@ export default function ContactForm() {
           message: `${formData.name.trim()} (${formData.email.trim()}) sent a message.`,
           link: '/dashboard/admin/contacts',
         })
-      } catch (e) { /* non-critical */ }
+      } catch {
+        /* non-critical */
+      }
 
       setSuccess(true)
       setFormData({
@@ -88,56 +86,75 @@ export default function ContactForm() {
     }
   }
 
+  const fieldClass =
+    'w-full rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-sm text-[#0a1628] outline-none transition placeholder:text-slate-400 focus:border-[#1456c4] focus:bg-white focus:ring-2 focus:ring-[#1456c4]/20'
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form onSubmit={handleSubmit} className="space-y-5">
       {error && (
-        <div className="rounded-md bg-red-50 border border-red-200 p-2 text-xs text-red-800">
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error}
         </div>
       )}
       {success && (
-        <div className="rounded-md bg-green-50 border border-green-200 p-2 text-xs text-green-800">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           Thank you! Your message has been sent successfully.
         </div>
       )}
-      <div>
-        <input
-          type="text"
-          placeholder="Your Name"
-          value={formData.name}
-          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 sm:text-sm"
-          required
-        />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="contact-name" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Name
+          </label>
+          <input
+            id="contact-name"
+            type="text"
+            placeholder="Your name"
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            className={fieldClass}
+            required
+          />
+        </div>
+        <div>
+          <label htmlFor="contact-email" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Email
+          </label>
+          <input
+            id="contact-email"
+            type="email"
+            placeholder="you@email.com"
+            value={formData.email}
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            className={fieldClass}
+            required
+          />
+        </div>
       </div>
+
       <div>
-        <input
-          type="email"
-          placeholder="Your Email"
-          value={formData.email}
-          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 sm:text-sm"
-          required
-        />
-      </div>
-      <div>
+        <label htmlFor="contact-message" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+          Message
+        </label>
         <textarea
-          rows={3}
-          placeholder="Your Message"
+          id="contact-message"
+          rows={5}
+          placeholder="How can we help?"
           value={formData.message}
           onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs focus:border-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900 sm:text-sm"
+          className={`${fieldClass} resize-y min-h-[120px]`}
           required
         />
       </div>
+
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-md bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed sm:text-sm"
+        className="inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[#071a3a] via-[#0b2f6b] to-[#123f8a] px-6 py-3.5 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(11,47,107,0.28)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-w-[180px]"
       >
-        {loading ? 'Sending...' : 'Send Message'}
+        {loading ? 'Sending…' : 'Send Message'}
       </button>
     </form>
   )
 }
-

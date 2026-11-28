@@ -86,7 +86,7 @@ function VerifyEmailContent() {
           <Link href="/" className="inline-block mb-4">
             <img
               src="/images/logo.png"
-              alt="DCP Logo"
+              alt="Transform Zimbabwe Logo"
               className="mx-auto h-24 w-24 rounded-md object-contain"
             />
           </Link>

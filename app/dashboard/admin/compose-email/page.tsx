@@ -79,14 +79,14 @@ const EMAIL_TEMPLATES: EmailTemplate[] = [
     label: 'Blank Template',
     subject: '',
     htmlBody:
-      '<p>Hello Citizen,</p><p>Join us by spreading the petition to ALL Zimbabweans, here at home and across the world.</p><p><a href="https://dcpzim.com/petitions">https://dcpzim.com/petitions</a></p>',
+      '<p>Hello Citizen,</p><p>Join us by spreading the petition to ALL Zimbabweans, here at home and across the world.</p><p><a href="https://tz.co.zw/petitions">https://tz.co.zw/petitions</a></p>',
   },
   {
     id: 'blank_alt',
     label: 'Blank Template (Alt)',
     subject: '',
     htmlBody:
-      '<p>Hello Citizen,</p><p><br /></p><p>Join us by spreading the petition to ALL Zimbabweans, here at home and across the world.</p><p><a href="https://dcpzim.com/petitions">https://dcpzim.com/petitions</a></p>',
+      '<p>Hello Citizen,</p><p><br /></p><p>Join us by spreading the petition to ALL Zimbabweans, here at home and across the world.</p><p><a href="https://tz.co.zw/petitions">https://tz.co.zw/petitions</a></p>',
   },
   {
     id: 'petition_followup',
@@ -98,9 +98,9 @@ const EMAIL_TEMPLATES: EmailTemplate[] = [
   {
     id: 'membership_solidarity',
     label: 'Membership Welcome',
-    subject: 'Welcome — your DCP membership application has been received',
+    subject: 'Welcome — your Transform Zimbabwe membership application has been received',
     htmlBody:
-      '<p>Thank you for applying to join the Defend the Constitution Platform. We are glad you are here.</p><p>Your application has been received. You are now among citizens who share a simple conviction: Zimbabwe must be governed according to its Constitution.</p><p>We are honoured to walk this path with you.</p><p>Feel free to reach out to me anytime if you need any information, have questions, or need clarification on anything.</p>',
+      '<p>Thank you for applying to join Transform Zimbabwe. We are glad you are here.</p><p>Your application has been received. You are now among citizens committed to values-driven politics and helping Zimbabwe move forward.</p><p>We are honoured to walk this path with you.</p><p>Feel free to reach out to me anytime if you need any information, have questions, or need clarification on anything.</p>',
   },
 ]
 

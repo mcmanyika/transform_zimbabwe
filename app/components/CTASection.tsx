@@ -24,14 +24,14 @@ export default function CTASection() {
       <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
         <h2 className="mb-3 text-2xl font-bold sm:text-3xl md:text-4xl">Join Our Movement</h2>
         <p className="mb-6 text-sm text-slate-300 sm:text-base">
-          Stand with us in defending the Constitution and protecting democratic values for all Zimbabweans.
+          Stand with Transform Zimbabwe — build values-driven politics and help make the country work.
         </p>
         <div className="flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
           <Link
             href="/signup"
             className="inline-flex w-full items-center justify-center rounded-md bg-white px-5 py-2.5 text-xs font-semibold text-slate-900 hover:bg-slate-100 transition-colors sm:w-auto sm:px-6 sm:py-3 sm:text-sm"
           >
-            Join the Platform
+            Join Transform Zimbabwe
           </Link>
           <Link
             href="/#contact"

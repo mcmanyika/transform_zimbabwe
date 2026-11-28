@@ -16,7 +16,7 @@ export default function OurWorkPage() {
             <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Our Work</p>
             <h1 className="mb-2 text-2xl font-bold sm:text-3xl md:text-4xl">What We Do</h1>
             <p className="mx-auto max-w-3xl text-sm text-slate-300 sm:text-base">
-              Through education, advocacy, and community engagement, we work to defend constitutional supremacy and promote democratic governance.
+              Through organising, education, advocacy, and community engagement, we work to renew Zimbabwe and make the country work.
             </p>
           </div>
         </div>
@@ -30,10 +30,10 @@ export default function OurWorkPage() {
             <h2 className="mb-6 text-center text-2xl font-bold sm:text-3xl md:text-4xl">Our Approach</h2>
             <div className="space-y-4 text-sm leading-relaxed text-slate-700 sm:text-base">
               <p>
-                The Defend the Constitution Platform (DCP) employs a multi-faceted approach to protect and promote constitutional governance in Zimbabwe. Our work is grounded in the belief that an informed and engaged citizenry is essential for democratic accountability.
+                Transform Zimbabwe employs a multi-faceted approach to national renewal — organising communities, advancing values-based leadership, and defending constitutional democracy. Our work is grounded in goodwill, trust, and integrity.
               </p>
               <p>
-                Through our comprehensive programs, we aim to empower citizens with knowledge, provide platforms for collective action, and advocate for policies that uphold the principles enshrined in our Constitution.
+                Through our programmes, we aim to empower citizens, provide platforms for collective action, and advocate for policies that help Zimbabwe move forward.
               </p>
             </div>
           </div>

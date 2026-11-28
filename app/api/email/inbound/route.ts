@@ -17,7 +17,7 @@ const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KE
  *
  * Receives POST requests from Resend when an email is sent to your domain.
  * Configure this URL in Resend dashboard → Webhooks → email.received event.
- * URL: https://dcpzim.com/api/email/inbound
+ * URL: https://tz.co.zw/api/email/inbound
  */
 export async function POST(request: NextRequest) {
   try {

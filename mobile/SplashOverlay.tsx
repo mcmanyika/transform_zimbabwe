@@ -47,17 +47,17 @@ export default function SplashOverlay({ visible, onEnter }: SplashOverlayProps) 
       </View>
 
       {/* App Name */}
-      <Text style={styles.title}>Defend the Constitution</Text>
+      <Text style={styles.title}>Transform Zimbabwe</Text>
 
       {/* Tagline */}
-      <Text style={styles.tagline}>Our Constitution. Our Future</Text>
+      <Text style={styles.tagline}>Move Forward</Text>
 
       {/* Divider */}
       <View style={styles.divider} />
 
       {/* Organization Description */}
       <Text style={styles.description}>
-        Non partisan inclusive political organization
+        Values-driven politics for a working Zimbabwe
       </Text>
 
       {/* Enter Button */}

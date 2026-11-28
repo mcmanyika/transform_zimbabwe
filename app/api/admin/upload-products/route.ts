@@ -3,7 +3,7 @@ import { createProduct } from '@/lib/firebase/firestore'
 
 const sampleProducts = [
   {
-    name: 'DCP T-Shirt',
+    name: 'TZ T-Shirt',
     description: 'Show your support with our official platform t-shirt',
     price: 25,
     image: '/images/store/tshirt.png',
@@ -12,7 +12,7 @@ const sampleProducts = [
     isActive: true,
   },
   {
-    name: 'DCP Sticker Pack',
+    name: 'TZ Sticker Pack',
     description: 'Set of 5 high-quality vinyl stickers',
     price: 5,
     image: '/images/store/cap.png',
@@ -21,7 +21,7 @@ const sampleProducts = [
     isActive: true,
   },
   {
-    name: 'DCP Flag',
+    name: 'TZ Flag',
     description: '3x5 foot flag for rallies and events',
     price: 35,
     image: '/images/store/hoodie.png',

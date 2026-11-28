@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import Link from 'next/link';
-import { getSiteLinks } from '@/lib/firebase/firestore';
 
 interface HeaderProps {
   onDonateClick?: () => void;
@@ -21,30 +20,12 @@ interface NavLinkItem {
   order: number;
 }
 
-const fallbackHeaderLinks: NavLinkItem[] = [
+const headerLinks: NavLinkItem[] = [
   { id: 'header-about', label: 'About', url: '/about', style: 'link', order: 1 },
-  { id: 'header-petitions', label: 'Petitions', url: '/petitions', style: 'link', order: 2 },
-  { id: 'header-articles', label: 'Articles', url: '/news', style: 'link', order: 3 },
-  { id: 'header-join', label: 'Join DCP', url: '/membership-application', style: 'button', order: 4 },
-  { id: 'header-contact', label: 'Contact', url: '/#contact', style: 'link', order: 5 },
+  { id: 'header-priorities', label: 'Our Priorities', url: '/our-work', style: 'link', order: 2 },
+  { id: 'header-news', label: 'News', url: '/news', style: 'link', order: 3 },
+  { id: 'header-join', label: 'Get Involved', url: '/membership-application', style: 'button', order: 4 },
 ];
-
-function normalizeNavLinks(raw: any[]): NavLinkItem[] {
-  return raw
-    .map((item): NavLinkItem => {
-      const style: NavLinkItem['style'] = item.style === 'button' ? 'button' : 'link';
-      return {
-        id: String(item.id || ''),
-        label: String(item.label || ''),
-        url: String(item.url || ''),
-        style,
-        openInNewTab: Boolean(item.openInNewTab),
-        order: Number(item.order || 0),
-      };
-    })
-    .filter((item) => item.label && item.url)
-    .sort((a, b) => a.order - b.order);
-}
 
 function isContactLink(link: NavLinkItem): boolean {
   const label = link.label.trim().toLowerCase();
@@ -52,25 +33,16 @@ function isContactLink(link: NavLinkItem): boolean {
   return label === 'contact' || url === '#contact' || url === '/#contact';
 }
 
-export default function Header({ onDonateClick, onContactClick, startAtBottom = false }: HeaderProps) {
+export default function Header({ onContactClick }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(!startAtBottom);
   const { user, userProfile, logout } = useAuth();
   const { getTotalItems } = useCart();
   const userMenuRef = useRef<HTMLDivElement>(null);
-  const [headerLinks, setHeaderLinks] = useState<NavLinkItem[]>(fallbackHeaderLinks);
   const cartItemCount = getTotalItems();
 
-  const handleDonateClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (onDonateClick) {
-      onDonateClick();
-    } else {
-      // Fallback to hash navigation if no handler provided
-      window.location.href = '#donate';
-    }
-  };
+  const navLinks = headerLinks.filter((link) => link.style !== 'button');
+  const ctaLink = headerLinks.find((link) => link.style === 'button')!;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -88,68 +60,17 @@ export default function Header({ onDonateClick, onContactClick, startAtBottom = 
     };
   }, [userMenuOpen]);
 
-  // Handle scroll to switch header position from bottom to top (only on landing page)
-  useEffect(() => {
-    if (!startAtBottom) return; // Skip scroll handling if header should always be at top
-
-    const handleScroll = () => {
-      // Switch to top position after scrolling 100px
-      if (window.scrollY > 100) {
-        setIsScrolled(true);
-      } else {
-        setIsScrolled(false);
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [startAtBottom]);
-
-  useEffect(() => {
-    let isMounted = true;
-    const loadLinks = async () => {
-      try {
-        const dbLinks = await getSiteLinks('header');
-        const normalized = normalizeNavLinks(dbLinks as any[]);
-        if (isMounted && normalized.length > 0) {
-          setHeaderLinks(normalized);
-        }
-      } catch (error) {
-        console.error('Failed to load header links:', error);
-      }
-    };
-    void loadLinks();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
   return (
-    <header 
-      className={`fixed left-0 right-0 z-50 border-b border-blue-900/70 bg-blue-950 backdrop-blur-sm transition-all duration-500 ${
-        isScrolled
-          ? 'safe-top md:top-0 bottom-auto animate-slide-down'
-          : 'safe-top bottom-auto md:bottom-0 md:top-auto'
-      }`}
-    >
-      <div className={`mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 transition-all duration-500 ${
-        isScrolled ? 'py-2' : 'py-4 sm:py-5'
-      }`}>
-        <Link href="/" className="flex items-center gap-1.5 sm:gap-2 hover:opacity-80 transition-opacity">
-          <img 
-            src="/images/logo.png" 
-            alt="DCP Logo" 
-            className="h-11 w-11 rounded-md object-contain sm:h-12 sm:w-12"
-          />
-          <div className="leading-tight hidden sm:block">
-            <p className="text-xs font-bold text-white">Defend the Constitution</p>
-            <p className="text-[10px] text-slate-400">Our Constitution. Our Future</p>
-          </div>
+    <header className="safe-top fixed left-0 right-0 top-0 z-50 border-b border-white/10 bg-[#0b2f6b] shadow-[0_8px_28px_rgba(7,26,58,0.45)]">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        <Link href="/" className="shrink-0 hover:opacity-90 transition-opacity">
+          <span className="font-display text-sm font-bold uppercase tracking-[0.12em] text-white sm:text-base">
+            Transform Zimbabwe
+          </span>
         </Link>
 
-        {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-4 md:flex lg:gap-6">
-          {headerLinks.map((link) => {
+        <nav className="hidden items-center gap-7 md:flex">
+          {navLinks.map((link) => {
             if (isContactLink(link)) {
               return (
                 <button
@@ -162,24 +83,10 @@ export default function Header({ onDonateClick, onContactClick, startAtBottom = 
                       window.location.href = '/#contact';
                     }
                   }}
-                  className="text-xs font-medium text-blue-100/80 hover:text-yellow-300 transition-colors sm:text-sm"
+                  className="text-sm font-medium text-blue-50/90 transition-colors hover:text-white"
                 >
                   {link.label}
                 </button>
-              );
-            }
-
-            if (link.style === 'button') {
-              return (
-                <Link
-                  key={link.id}
-                  href={link.url}
-                  target={link.openInNewTab ? '_blank' : undefined}
-                  rel={link.openInNewTab ? 'noopener noreferrer' : undefined}
-                  className="rounded-full bg-yellow-500 px-4 py-1.5 text-xs font-bold text-slate-900 hover:bg-yellow-400 transition-colors sm:text-sm"
-                >
-                  {link.label}
-                </Link>
               );
             }
 
@@ -189,7 +96,7 @@ export default function Header({ onDonateClick, onContactClick, startAtBottom = 
                 href={link.url}
                 target={link.openInNewTab ? '_blank' : undefined}
                 rel={link.openInNewTab ? 'noopener noreferrer' : undefined}
-                className="text-xs font-medium text-blue-100/80 hover:text-yellow-300 transition-colors sm:text-sm"
+                className="text-sm font-medium text-blue-50/90 transition-colors hover:text-white"
               >
                 {link.label}
               </Link>
@@ -198,100 +105,74 @@ export default function Header({ onDonateClick, onContactClick, startAtBottom = 
         </nav>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Cart Icon */}
           <Link
             href="/cart"
-            className="relative rounded-md p-1.5 text-white hover:bg-blue-900/60 transition-colors"
+            className="relative hidden rounded-md p-1.5 text-blue-50/90 hover:bg-white/10 hover:text-white transition-colors sm:inline-flex"
             aria-label="Shopping cart"
           >
             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
             </svg>
             {cartItemCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] font-bold text-slate-900">
+              <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#0b2f6b]">
                 {cartItemCount > 9 ? '9+' : cartItemCount}
               </span>
             )}
           </Link>
 
           {user ? (
-            <>
-              <div className="relative" ref={userMenuRef}>
-                <button
-                  onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="hidden items-center gap-2 rounded-lg border border-blue-800/70 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-900/60 transition-colors sm:px-4 sm:py-2 sm:text-sm md:flex"
-                >
-                  <span>{userProfile?.name || user.email?.split('@')[0] || 'Account'}</span>
-                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 rounded-lg border border-blue-800/70 bg-blue-950 shadow-lg">
-                    <div className="py-1">
-                      <Link
-                        href="/dashboard"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="block px-4 py-2 text-sm text-blue-100/80 hover:bg-blue-900/60 hover:text-yellow-300 transition-colors"
-                      >
-                        Dashboard
-                      </Link>
-                      <Link
-                        href="/dashboard/profile"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="block px-4 py-2 text-sm text-blue-100/80 hover:bg-blue-900/60 hover:text-yellow-300 transition-colors"
-                      >
-                        Profile
-                      </Link>
-                      <Link
-                        href="/dashboard/membership"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="block px-4 py-2 text-sm text-blue-100/80 hover:bg-blue-900/60 hover:text-yellow-300 transition-colors"
-                      >
-                        Membership
-                      </Link>
-                      <hr className="my-1 border-blue-800/70" />
-                      <button
-                        onClick={() => {
-                          logout();
-                          setUserMenuOpen(false);
-                        }}
-                        className="block w-full px-4 py-2 text-left text-sm text-blue-100/80 hover:bg-blue-900/60 hover:text-yellow-300 transition-colors"
-                      >
-                        Sign Out
-                      </button>
-                    </div>
+            <div className="relative hidden md:block" ref={userMenuRef}>
+              <button
+                onClick={() => setUserMenuOpen(!userMenuOpen)}
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 transition-colors"
+              >
+                <span>{userProfile?.name || user.email?.split('@')[0] || 'Account'}</span>
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              {userMenuOpen && (
+                <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-white/10 bg-[#0b2f6b] shadow-xl">
+                  <div className="py-1">
+                    <Link href="/dashboard" onClick={() => setUserMenuOpen(false)} className="block px-4 py-2 text-sm text-blue-50/90 hover:bg-white/10 hover:text-white">
+                      Dashboard
+                    </Link>
+                    <Link href="/dashboard/profile" onClick={() => setUserMenuOpen(false)} className="block px-4 py-2 text-sm text-blue-50/90 hover:bg-white/10 hover:text-white">
+                      Profile
+                    </Link>
+                    <hr className="my-1 border-white/10" />
+                    <button
+                      onClick={() => {
+                        logout();
+                        setUserMenuOpen(false);
+                      }}
+                      className="block w-full px-4 py-2 text-left text-sm text-blue-50/90 hover:bg-white/10 hover:text-white"
+                    >
+                      Sign Out
+                    </button>
                   </div>
-                )}
-              </div>
-              <button
-                onClick={handleDonateClick}
-                className="inline-flex rounded-lg bg-yellow-500 px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-yellow-400 transition-colors sm:px-4 sm:py-2 sm:text-sm"
-              >
-                Donate
-              </button>
-            </>
+                </div>
+              )}
+            </div>
           ) : (
-            <>
-              <Link
-                href="/login"
-                className="inline-flex rounded-lg border border-blue-800/70 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-900/60 transition-colors sm:px-4 sm:py-2 sm:text-sm"
-              >
-                Sign In
-              </Link>
-              <button
-                onClick={handleDonateClick}
-                className="inline-flex rounded-lg bg-yellow-500 px-3 py-1.5 text-xs font-medium text-slate-900 hover:bg-yellow-400 transition-colors sm:px-4 sm:py-2 sm:text-sm"
-              >
-                Donate
-              </button>
-            </>
+            <Link
+              href="/login"
+              className="hidden rounded-full border border-white/25 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 transition-colors md:inline-flex"
+            >
+              Sign In
+            </Link>
           )}
-          
-          {/* Mobile Menu Button */}
+
+          <Link
+            href={ctaLink.url}
+            className="hidden rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#0b2f6b] shadow-sm transition hover:bg-blue-50 md:inline-flex"
+          >
+            {ctaLink.label}
+          </Link>
+
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="ml-2 inline-flex items-center justify-center rounded-lg p-2 text-white hover:bg-blue-900/60 md:hidden"
+            className="inline-flex items-center justify-center rounded-lg p-2 text-white hover:bg-white/10 md:hidden"
             aria-label="Toggle menu"
           >
             {mobileMenuOpen ? (
@@ -307,87 +188,59 @@ export default function Header({ onDonateClick, onContactClick, startAtBottom = 
         </div>
       </div>
 
-      {/* Mobile Menu */}
       {mobileMenuOpen && (
-        <div className="border-t border-blue-900/70 bg-blue-950 md:hidden">
-          <nav className="flex flex-col space-y-1 px-4 py-4">
-            {headerLinks.map((link) => {
+        <div className="border-t border-white/10 bg-[#0b2f6b] px-4 py-4 md:hidden">
+          <nav className="flex flex-col gap-1">
+            {navLinks.map((link) => {
               if (isContactLink(link)) {
                 return (
                   <button
                     key={link.id}
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      if (onContactClick) {
-                        onContactClick();
-                      } else {
-                        window.location.href = '/#contact';
-                      }
+                      if (onContactClick) onContactClick();
+                      else window.location.href = '/#contact';
                     }}
-                    className="rounded-lg px-4 py-3 text-left text-sm font-medium text-blue-100/80 hover:bg-blue-900/60 hover:text-yellow-300 transition-colors"
+                    className="rounded-lg px-3 py-2.5 text-left text-sm font-medium text-blue-50 hover:bg-white/10"
                   >
                     {link.label}
                   </button>
                 );
               }
-
-              if (link.style === 'button') {
-                return (
-                  <Link
-                    key={link.id}
-                    href={link.url}
-                    target={link.openInNewTab ? '_blank' : undefined}
-                    rel={link.openInNewTab ? 'noopener noreferrer' : undefined}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="mx-4 mt-2 rounded-full bg-yellow-500 px-4 py-3 text-center text-sm font-bold text-slate-900 hover:bg-yellow-400 transition-colors"
-                  >
-                    {link.label}
-                  </Link>
-                );
-              }
-
               return (
                 <Link
                   key={link.id}
                   href={link.url}
-                  target={link.openInNewTab ? '_blank' : undefined}
-                  rel={link.openInNewTab ? 'noopener noreferrer' : undefined}
                   onClick={() => setMobileMenuOpen(false)}
-                    className="rounded-lg px-4 py-3 text-sm font-medium text-blue-100/80 hover:bg-blue-900/60 hover:text-yellow-300 transition-colors"
+                  className="rounded-lg px-3 py-2.5 text-sm font-medium text-blue-50 hover:bg-white/10"
                 >
                   {link.label}
                 </Link>
               );
             })}
+            <Link
+              href={ctaLink.url}
+              onClick={() => setMobileMenuOpen(false)}
+              className="mt-2 rounded-full bg-white px-4 py-2.5 text-center text-sm font-semibold text-[#0b2f6b]"
+            >
+              {ctaLink.label}
+            </Link>
             {user ? (
-              <>
-                <Link
-                  href="/dashboard"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="mt-2 rounded-lg border border-blue-800/70 px-4 py-3 text-center text-sm font-medium text-white hover:bg-blue-900/60 transition-colors"
-                >
-                  Dashboard
-                </Link>
-                <button
-                  onClick={() => {
-                    logout();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="mt-2 w-full rounded-lg border border-blue-800/70 px-4 py-3 text-center text-sm font-medium text-white hover:bg-blue-900/60 transition-colors"
-                >
-                  Sign Out
-                </button>
-              </>
+              <Link
+                href="/dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg px-3 py-2.5 text-sm font-medium text-blue-50 hover:bg-white/10"
+              >
+                Dashboard
+              </Link>
             ) : (
-              <>
-                <Link
-                  href="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="mt-2 rounded-lg border border-blue-800/70 px-4 py-3 text-center text-sm font-medium text-white hover:bg-blue-900/60 transition-colors"
-                >
-                  Sign In
-                </Link>
-              </>
+              <Link
+                href="/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg px-3 py-2.5 text-sm font-medium text-blue-50 hover:bg-white/10"
+              >
+                Sign In
+              </Link>
             )}
           </nav>
         </div>
@@ -395,4 +248,3 @@ export default function Header({ onDonateClick, onContactClick, startAtBottom = 
     </header>
   );
 }
-

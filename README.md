@@ -1,6 +1,6 @@
-# Defend the Constitution Platform
+# Transform Zimbabwe
 
-A Next.js website for the Defend the Constitution Platform - a citizen-led movement promoting lawful governance, public accountability, and peaceful civic participation.
+A Next.js website for Transform Zimbabwe — a values-driven political party building inclusive politics based on goodwill, trust, and integrity.
 
 ## Getting Started
 

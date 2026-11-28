@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
-  title: DCP Content
+  title: Transform Zimbabwe Content
   version: 1.0.0
-  description: Published articles and press statements from the Defend the Constitution Platform.
+  description: Published articles and press statements from Transform Zimbabwe.
 servers:
-  - url: https://dcpzim.com
+  - url: https://tz.co.zw
 paths:
   /api/content:
     get:

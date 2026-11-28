@@ -1,10 +1,11 @@
 import { Resend } from 'resend'
+import { BRAND } from '@/lib/brand'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
-const FROM_EMAIL = process.env.EMAIL_FROM || 'DCP <onboarding@resend.dev>'
-const APP_NAME = 'Defend the Constitution Platform'
-const APP_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://dcpzim.com'
+const FROM_EMAIL = process.env.EMAIL_FROM || 'Transform Zimbabwe <onboarding@resend.dev>'
+const APP_NAME = BRAND.name
+const APP_URL = process.env.NEXT_PUBLIC_BASE_URL || BRAND.siteOrigin
 
 // ─── Welcome Email ────────────────────────────────────────────────
 export async function sendWelcomeEmail({
@@ -123,7 +124,7 @@ function buildCustomEmailHtml({ name: _name, subject, body, htmlBody }: { name: 
           <!-- Header -->
           <tr>
             <td style="background-color:#0f172a;border-radius:12px 12px 0 0;padding:32px 40px;text-align:center;">
-              <img src="${APP_URL}/images/logo.png" alt="DCP Logo" width="60" height="60" style="border-radius:8px;" />
+              <img src="${APP_URL}/images/logo.png" alt="Transform Zimbabwe Logo" width="60" height="60" style="border-radius:8px;" />
               <h1 style="color:#ffffff;font-size:22px;margin:16px 0 0;font-weight:700;">
                 ${APP_NAME}
               </h1>
@@ -164,11 +165,11 @@ function buildCustomEmailHtml({ name: _name, subject, body, htmlBody }: { name: 
                     </p>
                     <p style="font-size:12px;line-height:1.6;margin:0 0 6px;">
                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="#ffffff" style="vertical-align:-2px;margin-right:6px;"><path d="M13.5 8.5h2V6h-2C11.6 6 10 7.6 10 9.5V12H8v2.5h2V20h2.5v-5.5h2.2l.3-2.5h-2.5V9.8c0-.7.3-1.3 1-1.3Z"/></svg>
-                      <a href="https://www.facebook.com" style="color:#ffffff;text-decoration:underline;">Defend the Constitution Platform</a>
+                      <a href="https://www.facebook.com" style="color:#ffffff;text-decoration:underline;">Transform Zimbabwe</a>
                     </p>
                     <p style="font-size:12px;line-height:1.6;margin:0 0 6px;">
                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="#ffffff" style="vertical-align:-2px;margin-right:6px;"><path d="M18.9 3H22l-6.8 7.8L23 21h-6l-4.7-6.1L6.8 21H3.7l7.3-8.4L1.4 3h6l4.3 5.7L18.9 3Zm-1 16h1.7L6.5 4.9H4.8L17.9 19Z"/></svg>
-                      <a href="https://x.com/DCPPlatform25" style="color:#ffffff;text-decoration:underline;">@DCPPlatform25</a>
+                      <a href="https://x.com/TransformZim" style="color:#ffffff;text-decoration:underline;">@TransformZim</a>
                     </p>
                   </td>
                 </tr>
@@ -182,7 +183,7 @@ function buildCustomEmailHtml({ name: _name, subject, body, htmlBody }: { name: 
                 © ${new Date().getFullYear()} ${APP_NAME}. All rights reserved.
               </p>
               <p style="color:#94a3b8;font-size:11px;margin:6px 0 0;">
-                <a href="https://www.dcpzim.com" style="color:#0f172a;text-decoration:underline;">www.dcpzim.com</a>
+                <a href="https://www.tz.co.zw" style="color:#0f172a;text-decoration:underline;">www.tz.co.zw</a>
               </p>
             </td>
           </tr>
@@ -203,7 +204,7 @@ function buildWelcomeEmailHtml() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Welcome to DCP</title>
+  <title>Welcome to Transform Zimbabwe</title>
 </head>
 <body style="margin:0;padding:0;background-color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f8fafc;padding:40px 20px;">
@@ -214,12 +215,12 @@ function buildWelcomeEmailHtml() {
           <!-- Header -->
           <tr>
             <td style="background-color:#0f172a;border-radius:12px 12px 0 0;padding:32px 40px;text-align:center;">
-              <img src="${APP_URL}/images/logo.png" alt="DCP Logo" width="60" height="60" style="border-radius:8px;" />
+              <img src="${APP_URL}/images/logo.png" alt="Transform Zimbabwe Logo" width="60" height="60" style="border-radius:8px;" />
               <h1 style="color:#ffffff;font-size:22px;margin:16px 0 0;font-weight:700;">
-                Defend the Constitution Platform
+                Transform Zimbabwe
               </h1>
               <p style="color:#94a3b8;font-size:13px;margin:6px 0 0;">
-                "Defending the Constitution is Defending Our Future"
+                "Move Forward — Let us together make the country work."
               </p>
             </td>
           </tr>
@@ -231,13 +232,13 @@ function buildWelcomeEmailHtml() {
                 Hello Citizen,
               </p>
               <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">
-                Thank you for joining the <strong>Defend the Constitution Platform (DCP)</strong>.
+                Thank you for joining <strong>Transform Zimbabwe (TZ)</strong>.
               </p>
               <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">
-                By choosing to become part of this Platform, you have joined a community of citizens committed to a simple but profound principle: <strong style="color:#0f172a;">Zimbabwe must be governed according to its Constitution.</strong>
+                By becoming part of this movement, you have joined citizens committed to a simple conviction: <strong style="color:#0f172a;">Zimbabwe can move forward when we lead with integrity and make the country work.</strong>
               </p>
               <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">
-                The DCP is a non-partisan, citizen-anchored constitutional movement. We do not exist to compete for political office, but to protect the rules that make democratic politics possible. Our work is guided by the People&rsquo;s Resolution &mdash; the shared commitment that constitutional legitimacy, popular sovereignty, and the rule of law must remain the foundation of our national life.
+                Transform Zimbabwe is a values-driven political party building a new culture of inclusive politics based on goodwill, trust, and integrity. We organise across the nation to renew our democracy, strengthen constitutional governance, and put people at the centre of public life.
               </p>
 
               <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 12px;">
@@ -251,7 +252,7 @@ function buildWelcomeEmailHtml() {
                     <table role="presentation" cellpadding="0" cellspacing="0">
                       <tr>
                         <td style="padding-right:12px;vertical-align:top;color:#10b981;font-size:16px;">&#8226;</td>
-                        <td style="color:#334155;font-size:14px;line-height:1.6;">Defend constitutional term limits and democratic safeguards</td>
+                        <td style="color:#334155;font-size:14px;line-height:1.6;">Build accountable, values-based leadership</td>
                       </tr>
                     </table>
                   </td>
@@ -261,7 +262,7 @@ function buildWelcomeEmailHtml() {
                     <table role="presentation" cellpadding="0" cellspacing="0">
                       <tr>
                         <td style="padding-right:12px;vertical-align:top;color:#10b981;font-size:16px;">&#8226;</td>
-                        <td style="color:#334155;font-size:14px;line-height:1.6;">Promote full implementation of the Constitution</td>
+                        <td style="color:#334155;font-size:14px;line-height:1.6;">Defend constitutional democracy and credible elections</td>
                       </tr>
                     </table>
                   </td>
@@ -271,7 +272,7 @@ function buildWelcomeEmailHtml() {
                     <table role="presentation" cellpadding="0" cellspacing="0">
                       <tr>
                         <td style="padding-right:12px;vertical-align:top;color:#10b981;font-size:16px;">&#8226;</td>
-                        <td style="color:#334155;font-size:14px;line-height:1.6;">Support lawful civic participation and public accountability</td>
+                        <td style="color:#334155;font-size:14px;line-height:1.6;">Organise communities for peaceful, inclusive politics</td>
                       </tr>
                     </table>
                   </td>
@@ -281,7 +282,7 @@ function buildWelcomeEmailHtml() {
                     <table role="presentation" cellpadding="0" cellspacing="0">
                       <tr>
                         <td style="padding-right:12px;vertical-align:top;color:#10b981;font-size:16px;">&#8226;</td>
-                        <td style="color:#334155;font-size:14px;line-height:1.6;">Build a culture of constitutionalism across society</td>
+                        <td style="color:#334155;font-size:14px;line-height:1.6;">Help make Zimbabwe work for every citizen</td>
                       </tr>
                     </table>
                   </td>
@@ -289,7 +290,7 @@ function buildWelcomeEmailHtml() {
               </table>
 
               <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">
-                We encourage you to stay engaged, participate in programmes and dialogues in your community, and share accurate information from our official platforms. The strength of this movement lies not in personalities, but in citizens acting together in defence of a common national covenant.
+                We encourage you to stay engaged, participate in programmes in your community, and share accurate information from our official platforms. The strength of this movement lies in citizens acting together for national renewal.
               </p>
 
               <!-- Highlight Quote -->
@@ -297,7 +298,7 @@ function buildWelcomeEmailHtml() {
                 <tr>
                   <td style="border-left:4px solid #10b981;padding:16px 20px;background-color:#f0fdf4;border-radius:0 8px 8px 0;">
                     <p style="color:#0f172a;font-size:16px;font-weight:600;font-style:italic;margin:0;">
-                      Defending the Constitution is defending our future.
+                      Let us together make the country work.
                     </p>
                   </td>
                 </tr>
@@ -323,13 +324,13 @@ function buildWelcomeEmailHtml() {
                 Warm regards,
               </p>
               <p style="color:#0f172a;font-size:15px;line-height:1.5;margin:0 0 2px;">
-                <strong>Senator Jameson Zvidzai Timba</strong>
+                <strong>Jacob Ngarivhume</strong>
               </p>
               <p style="color:#64748b;font-size:13px;line-height:1.5;margin:0 0 2px;">
-                Convenor
+                President
               </p>
               <p style="color:#64748b;font-size:13px;line-height:1.5;margin:0;">
-                Defend the Constitution Platform (DCP)
+                Transform Zimbabwe (TZ)
               </p>
             </td>
           </tr>
