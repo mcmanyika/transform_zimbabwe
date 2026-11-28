@@ -6,6 +6,7 @@ const now = new Date()
 
 const exploreLinks = [
   { id: 'about', label: 'About', url: '/about' },
+  { id: 'pillars', label: 'Our Pillars', url: '/our-pillars' },
   { id: 'priorities', label: 'Our Priorities', url: '/our-work' },
   { id: 'news', label: 'News', url: '/news' },
 ]

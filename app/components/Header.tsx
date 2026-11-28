@@ -22,9 +22,10 @@ interface NavLinkItem {
 
 const headerLinks: NavLinkItem[] = [
   { id: 'header-about', label: 'About', url: '/about', style: 'link', order: 1 },
-  { id: 'header-priorities', label: 'Our Priorities', url: '/our-work', style: 'link', order: 2 },
-  { id: 'header-news', label: 'News', url: '/news', style: 'link', order: 3 },
-  { id: 'header-join', label: 'Get Involved', url: '/membership-application', style: 'button', order: 4 },
+  { id: 'header-pillars', label: 'Our Pillars', url: '/our-pillars', style: 'link', order: 2 },
+  { id: 'header-priorities', label: 'Our Priorities', url: '/our-work', style: 'link', order: 3 },
+  { id: 'header-news', label: 'News', url: '/news', style: 'link', order: 4 },
+  { id: 'header-join', label: 'Get Involved', url: '/membership-application', style: 'button', order: 5 },
 ];
 
 function isContactLink(link: NavLinkItem): boolean {
