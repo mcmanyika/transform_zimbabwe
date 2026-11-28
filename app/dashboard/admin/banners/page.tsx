@@ -64,6 +64,12 @@ function BannerManagement() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
   const [bannerToDelete, setBannerToDelete] = useState<Banner | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [importingDefaults, setImportingDefaults] = useState(false)
+
+  const DEFAULT_BANNERS = [
+    { imageUrl: '/images/banner_3.png', title: 'Banner 3', order: 0 },
+    { imageUrl: '/images/banner_2.png', title: 'Banner 2', order: 1 },
+  ] as const
 
   useEffect(() => {
     loadBanners()
@@ -80,6 +86,36 @@ function BannerManagement() {
       setError('Failed to load banners')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleImportDefaults = async () => {
+    setImportingDefaults(true)
+    setError('')
+    try {
+      const existingUrls = new Set(banners.map((b) => b.imageUrl))
+      let created = 0
+      for (const banner of DEFAULT_BANNERS) {
+        if (existingUrls.has(banner.imageUrl)) continue
+        await createBanner({
+          imageUrl: banner.imageUrl,
+          title: banner.title,
+          subtitle: '',
+          description: '',
+          isActive: true,
+          order: banner.order,
+        })
+        created += 1
+      }
+      await loadBanners()
+      if (created === 0) {
+        setError('Default banners are already imported.')
+      }
+    } catch (err: any) {
+      console.error('Error importing default banners:', err)
+      setError(err.message || 'Failed to import default banners')
+    } finally {
+      setImportingDefaults(false)
     }
   }
 
@@ -252,30 +288,54 @@ function BannerManagement() {
       )}
 
       {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm text-slate-600">
             {banners.length} banner{banners.length !== 1 ? 's' : ''} • {banners.filter(b => b.isActive).length} active
           </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Active banners rotate on the homepage hero. Use Activate / Deactivate to control which show.
+          </p>
         </div>
-        <button
-          onClick={openCreateModal}
-          className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
-        >
-          + Add Banner
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleImportDefaults}
+            disabled={importingDefaults}
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
+          >
+            {importingDefaults ? 'Importing…' : 'Import default banners'}
+          </button>
+          <button
+            onClick={openCreateModal}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+          >
+            + Add Banner
+          </button>
+        </div>
       </div>
 
       {/* Banners Grid */}
       {banners.length === 0 ? (
         <div className="rounded-lg border border-slate-200 bg-white p-12 text-center">
-          <p className="text-slate-600 mb-4">No banners yet. Add your first hero section banner.</p>
-          <button
-            onClick={openCreateModal}
-            className="rounded-lg bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
-          >
-            + Add Banner
-          </button>
+          <p className="text-slate-600 mb-2">No banners yet.</p>
+          <p className="text-sm text-slate-500 mb-6">
+            Import the three site banners (banner_1–3) or upload your own. Only active banners appear on the hero.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              onClick={handleImportDefaults}
+              disabled={importingDefaults}
+              className="rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
+            >
+              {importingDefaults ? 'Importing…' : 'Import default banners'}
+            </button>
+            <button
+              onClick={openCreateModal}
+              className="rounded-lg bg-slate-900 px-6 py-3 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+            >
+              + Add Banner
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">

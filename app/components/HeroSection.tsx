@@ -1,8 +1,22 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { BRAND } from '@/lib/brand'
+import { getBanners } from '@/lib/firebase/firestore'
+
+type HeroSlide = {
+  id: string
+  src: string
+  alt: string
+}
+
+const FALLBACK_BANNERS: HeroSlide[] = [
+  { id: 'banner_3', src: '/images/banner_3.png', alt: 'Transform Zimbabwe banner 3' },
+  { id: 'banner_2', src: '/images/banner_2.png', alt: 'Transform Zimbabwe banner 2' },
+]
+
+const AUTO_MS = 6500
 
 const socials = [
   {
@@ -75,12 +89,67 @@ const socials = [
 
 export default function HeroSection() {
   const sectionRef = useRef<HTMLElement>(null)
-  const imageRef = useRef<HTMLImageElement>(null)
+  const layerRef = useRef<HTMLDivElement>(null)
+  const [slides, setSlides] = useState<HeroSlide[]>(FALLBACK_BANNERS)
+  const [index, setIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const active = await getBanners(true)
+        if (cancelled) return
+        const filtered = active
+          .filter((banner) => !banner.imageUrl.includes('banner_1'))
+          .sort((a, b) => {
+            const aFirst = a.imageUrl.includes('banner_3') ? 0 : 1
+            const bFirst = b.imageUrl.includes('banner_3') ? 0 : 1
+            if (aFirst !== bFirst) return aFirst - bFirst
+            return a.order - b.order
+          })
+        if (filtered.length === 0) return
+        setSlides(
+          filtered.map((banner, i) => ({
+            id: banner.id,
+            src: banner.imageUrl,
+            alt: banner.title || `Transform Zimbabwe banner ${i + 1}`,
+          }))
+        )
+        setIndex(0)
+      } catch (error) {
+        console.error('Error loading hero banners:', error)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const goTo = useCallback(
+    (next: number) => {
+      const len = slides.length || 1
+      setIndex(((next % len) + len) % len)
+    },
+    [slides.length]
+  )
+
+  useEffect(() => {
+    if (paused || slides.length <= 1) return
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduceMotion) return
+
+    const timer = window.setInterval(() => {
+      setIndex((current) => (current + 1) % slides.length)
+    }, AUTO_MS)
+
+    return () => window.clearInterval(timer)
+  }, [paused, slides.length])
 
   useEffect(() => {
     const section = sectionRef.current
-    const image = imageRef.current
-    if (!section || !image) return
+    const layer = layerRef.current
+    if (!section || !layer) return
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduceMotion) return
@@ -91,10 +160,9 @@ export default function HeroSection() {
       frame = 0
       const rect = section.getBoundingClientRect()
       const viewH = window.innerHeight || 1
-      // 0 at top of viewport, 1 when section has scrolled fully past
       const progress = Math.min(1, Math.max(0, -rect.top / (rect.height + viewH * 0.35)))
-      const shift = progress * 18 // percent of extra image travel
-      image.style.transform = `translate3d(0, ${shift}%, 0) scale(1.12)`
+      const shift = progress * 18
+      layer.style.transform = `translate3d(0, ${shift}%, 0) scale(1.12)`
     }
 
     const onScroll = () => {
@@ -118,16 +186,27 @@ export default function HeroSection() {
       ref={sectionRef}
       id="intro"
       className="relative flex h-[100svh] min-h-[100svh] w-full items-center justify-start overflow-hidden bg-[#0a1628]"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
     >
       <div className="absolute inset-0 overflow-hidden">
-        <img
-          ref={imageRef}
-          src="/images/banner_2.png"
-          alt=""
-          className="absolute inset-0 h-[112%] w-full object-cover object-right will-change-transform"
+        <div
+          ref={layerRef}
+          className="absolute inset-0 h-[112%] w-full will-change-transform"
           style={{ transform: 'translate3d(0, 0, 0) scale(1.12)' }}
-          draggable={false}
-        />
+        >
+          {slides.map((banner, i) => (
+            <img
+              key={banner.id}
+              src={banner.src}
+              alt={banner.alt}
+              className={`absolute inset-0 h-full w-full object-cover object-right transition-opacity duration-1000 ease-out ${
+                i === index ? 'opacity-100' : 'opacity-0'
+              }`}
+              draggable={false}
+            />
+          ))}
+        </div>
       </div>
 
       {/* Layered overlays for depth and readable type */}
@@ -178,15 +257,23 @@ export default function HeroSection() {
         </div>
       </div>
 
-      {/* Scroll cue */}
-      <a
-        href="#updates"
-        className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2 text-white/55 transition hover:text-white/85"
-        aria-label="Scroll to latest updates"
-      >
-        <span className="text-[10px] font-medium uppercase tracking-[0.22em]">Scroll</span>
-        <span className="animate-scroll-cue block h-8 w-px bg-gradient-to-b from-white/80 to-transparent" />
-      </a>
+      {/* Carousel dots */}
+      {slides.length > 1 && (
+        <div className="absolute bottom-6 right-5 z-20 flex items-center gap-2 sm:right-8">
+          {slides.map((banner, i) => (
+            <button
+              key={banner.id}
+              type="button"
+              aria-label={`Show banner ${i + 1}`}
+              aria-current={i === index}
+              onClick={() => goTo(i)}
+              className={`h-2.5 w-2.5 rounded-full transition-all ${
+                i === index ? 'bg-white' : 'bg-white/40 hover:bg-white/70'
+              }`}
+            />
+          ))}
+        </div>
+      )}
     </section>
   )
 }
