@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import Link from 'next/link';
+import RaiseAnIssueModal from './RaiseAnIssueModal';
 
 interface HeaderProps {
   onDonateClick?: () => void;
@@ -35,8 +37,11 @@ function isContactLink(link: NavLinkItem): boolean {
 }
 
 export default function Header({ onContactClick }: HeaderProps) {
+  const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [raiseIssueOpen, setRaiseIssueOpen] = useState(false);
   const { user, userProfile, logout } = useAuth();
   const { getTotalItems } = useCart();
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -61,7 +66,33 @@ export default function Header({ onContactClick }: HeaderProps) {
     };
   }, [userMenuOpen]);
 
+  useEffect(() => {
+    const openRaiseIssue = () => setRaiseIssueOpen(true);
+    window.addEventListener('tz:open-raise-issue', openRaiseIssue);
+    return () => window.removeEventListener('tz:open-raise-issue', openRaiseIssue);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('raise-issue') === '1') {
+      setRaiseIssueOpen(true);
+    }
+  }, [pathname]);
+
+  const closeRaiseIssue = () => {
+    setRaiseIssueOpen(false);
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('raise-issue') === '1') {
+      params.delete('raise-issue');
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname || '/');
+    }
+  };
+
   return (
+    <>
     <header className="safe-top fixed left-0 right-0 top-0 z-50 border-b border-white/10 bg-[#0b2f6b] shadow-[0_8px_28px_rgba(7,26,58,0.45)]">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2.5 hover:opacity-90 transition-opacity">
@@ -252,5 +283,7 @@ export default function Header({ onContactClick }: HeaderProps) {
         </div>
       )}
     </header>
+    <RaiseAnIssueModal isOpen={raiseIssueOpen} onClose={closeRaiseIssue} />
+    </>
   );
 }

@@ -679,5 +679,48 @@ service cloud.firestore {
       allow update: if isAdmin();
       allow delete: if isAdmin();
     }
+
+    // ─── Raise an Issue / News Monitor (admin-only internals) ───────────────
+    match /newsMonitorSources/{sourceId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /newsMonitorRuns/{runId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false; // server Admin SDK only
+    }
+
+    match /newsMonitorArticles/{articleId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /newsMonitorDrafts/{draftId} {
+      allow read, update: if isAdmin();
+      allow create, delete: if false;
+    }
+
+    match /issueCases/{caseId} {
+      allow read, create, update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /issueCaseSources/{linkId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /issueCaseUpdates/{updateId} {
+      // Public may read only explicitly published updates
+      allow read: if resource.data.isPublished == true;
+      allow read: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /raiseIssueSubmissions/{submissionId} {
+      // Public create via Admin SDK API; client create denied
+      allow create: if false;
+      allow read, update, delete: if isAdmin();
+    }
   }
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { openRaiseAnIssueModal } from './RaiseAnIssueForm'
 
 const now = new Date()
 
@@ -13,6 +14,7 @@ const exploreLinks = [
 
 const involveLinks = [
   { id: 'events', label: 'Events', url: '/public-hearings' },
+  { id: 'raise-issue', label: 'Raise an Issue', url: '/raise-an-issue' },
   { id: 'join', label: 'Get Involved', url: '/membership-application' },
   { id: 'email', label: 'Email Us', url: 'mailto:info@transformzimbabwe.org' },
 ]
@@ -65,7 +67,15 @@ export default function Footer() {
             <ul className="space-y-3">
               {involveLinks.map((link) => (
                 <li key={link.id}>
-                  {link.url.startsWith('mailto:') ? (
+                  {link.id === 'raise-issue' ? (
+                    <button
+                      type="button"
+                      onClick={openRaiseAnIssueModal}
+                      className="text-sm text-white/80 transition hover:text-white"
+                    >
+                      {link.label}
+                    </button>
+                  ) : link.url.startsWith('mailto:') ? (
                     <a href={link.url} className="text-sm text-white/80 transition hover:text-white">
                       {link.label}
                     </a>

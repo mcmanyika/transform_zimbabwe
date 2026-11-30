@@ -217,6 +217,24 @@ const adminContentItems: NavItem[] = [
     icon: <IconFlag />,
     description: 'WhatsApp violation reports',
   },
+  {
+    href: '/dashboard/admin/raise-issue/news-monitor',
+    label: 'News Monitor',
+    icon: <IconNewspaper />,
+    description: 'Raise an Issue — review news drafts',
+  },
+  {
+    href: '/dashboard/admin/raise-issue/sources',
+    label: 'Issue Sources',
+    icon: <IconNewspaper />,
+    description: 'News sources for Raise an Issue',
+  },
+  {
+    href: '/dashboard/admin/raise-issue/cases',
+    label: 'Issue Cases',
+    icon: <IconClipboard />,
+    description: 'Service issue cases & follow-ups',
+  },
 ]
 
 function IconIdentification({ className = 'h-5 w-5' }: { className?: string }) {

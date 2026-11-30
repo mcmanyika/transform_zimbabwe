@@ -15,7 +15,9 @@
     "seed:country-phone-codes": "node ./scripts/seed-country-phone-codes.js",
     "seed:provinces": "node ./scripts/seed-provinces.js",
     "seed:public-hearings": "node ./scripts/seed-public-hearings.js",
-    "seed:party-module": "node ./scripts/party/seed-module.js"
+    "seed:party-module": "node ./scripts/party/seed-module.js",
+    "seed:news-monitor-sources": "node ./scripts/seed-news-monitor-sources.js",
+    "test:news-monitor": "node ./scripts/test-news-monitor-fixtures.js"
   },
   "dependencies": {
     "@stripe/react-stripe-js": "^2.4.0",
@@ -29,7 +31,8 @@
     "recharts": "^3.7.0",
     "resend": "^6.9.2",
     "stripe": "^14.7.0",
-    "svix": "^1.85.0"
+    "svix": "^1.85.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",

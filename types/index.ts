@@ -704,6 +704,178 @@ export interface EmailDraft {
   updatedAt: Timestamp | Date
 }
 
+// ─── Raise an Issue / News Monitor ───────────────────────────────────────────
+
+export type NewsMonitorIngestionMethod = 'rss' | 'manual' | 'html'
+
+export interface NewsMonitorSource {
+  id: string
+  publisherName: string
+  homepageUrl: string
+  feedOrSectionUrl: string
+  ingestionMethod: NewsMonitorIngestionMethod
+  enabled: boolean
+  notes?: string
+  lastSuccessfulCheckAt?: Timestamp | Date | null
+  lastError?: string | null
+  createdAt: Timestamp | Date
+  updatedAt: Timestamp | Date
+}
+
+export type NewsMonitorRunStatus = 'running' | 'completed' | 'failed'
+
+export interface NewsMonitorSourceRunResult {
+  sourceId: string
+  publisherName: string
+  ok: boolean
+  articlesSeen: number
+  articlesNew: number
+  draftsCreated: number
+  error?: string
+}
+
+export interface NewsMonitorRun {
+  id: string
+  status: NewsMonitorRunStatus
+  triggeredBy: 'cron' | 'admin' | 'seed'
+  triggeredByUid?: string
+  startedAt: Timestamp | Date
+  finishedAt?: Timestamp | Date | null
+  sourceResults: NewsMonitorSourceRunResult[]
+  error?: string | null
+}
+
+export interface NewsMonitorArticle {
+  id: string
+  sourceId: string
+  publisherName: string
+  canonicalUrl: string
+  originalPublisher?: string
+  originalArticleUrl?: string
+  title: string
+  summary: string
+  publishedAt?: Timestamp | Date | null
+  retrievedAt: Timestamp | Date
+  createdAt: Timestamp | Date
+}
+
+export type IssueServiceCategory =
+  | 'water'
+  | 'sewage'
+  | 'waste'
+  | 'roads'
+  | 'transport'
+  | 'electricity'
+  | 'clinics'
+  | 'schools'
+  | 'other'
+
+export type NewsMonitorDraftStatus = 'pending' | 'cased' | 'linked' | 'dismissed'
+
+export interface NewsMonitorDraft {
+  id: string
+  articleId: string
+  sourceId: string
+  publisherName: string
+  canonicalUrl: string
+  title: string
+  summary: string
+  category: IssueServiceCategory
+  locality?: string | null
+  district?: string | null
+  province?: string | null
+  incidentDate?: string | null
+  incidentDateEnd?: string | null
+  publishedAt?: Timestamp | Date | null
+  impactOnResidents?: string | null
+  urgency?: 'low' | 'medium' | 'high' | 'unknown' | null
+  suggestedAuthority?: string | null
+  suggestedAuthorityReason?: string | null
+  authorityUnverified: boolean
+  missingDetails: string[]
+  suggestedCaseIds: string[]
+  reviewStatus: NewsMonitorDraftStatus
+  dismissReason?: string | null
+  linkedCaseId?: string | null
+  reviewedBy?: string | null
+  reviewedAt?: Timestamp | Date | null
+  createdAt: Timestamp | Date
+  updatedAt: Timestamp | Date
+}
+
+export type IssueCaseStatus =
+  | 'open'
+  | 'contacting'
+  | 'awaiting_response'
+  | 'resolved'
+  | 'closed'
+
+export type IssueCaseOrigin = 'news_monitor' | 'resident' | 'staff'
+
+export interface IssueCase {
+  id: string
+  title: string
+  summary: string
+  category: IssueServiceCategory
+  locality?: string | null
+  district?: string | null
+  province?: string | null
+  incidentDate?: string | null
+  status: IssueCaseStatus
+  origin: IssueCaseOrigin
+  /** Unverified until staff confirms */
+  responsibleAuthority?: string | null
+  authorityContacted?: string | null
+  authorityContactDate?: string | null
+  authorityReference?: string | null
+  authorityResponse?: string | null
+  nextFollowUpAt?: string | null
+  sourceArticleIds: string[]
+  draftIds: string[]
+  createdBy?: string | null
+  createdAt: Timestamp | Date
+  updatedAt: Timestamp | Date
+}
+
+export interface IssueCaseSourceLink {
+  id: string
+  caseId: string
+  articleId: string
+  draftId?: string | null
+  canonicalUrl: string
+  publisherName: string
+  attachedBy: string
+  createdAt: Timestamp | Date
+}
+
+export interface IssueCaseUpdate {
+  id: string
+  caseId: string
+  body: string
+  isPublished: boolean
+  publishedAt?: Timestamp | Date | null
+  createdBy: string
+  createdAt: Timestamp | Date
+  updatedAt: Timestamp | Date
+}
+
+export interface RaiseIssueSubmission {
+  id: string
+  category: IssueServiceCategory
+  summary: string
+  locality?: string | null
+  district?: string | null
+  province?: string | null
+  incidentDate?: string | null
+  contactName?: string | null
+  contactPhone?: string | null
+  contactEmail?: string | null
+  status: 'new' | 'linked' | 'cased' | 'dismissed'
+  linkedCaseId?: string | null
+  createdAt: Timestamp | Date
+  updatedAt: Timestamp | Date
+}
+
 // Ensure this file is treated as a module
 export { }
 

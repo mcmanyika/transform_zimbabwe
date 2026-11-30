@@ -7,11 +7,13 @@ import HeroSection from './components/HeroSection'
 import DonationModal from './components/DonationModal'
 import Footer from './components/Footer'
 import RevealOnScroll from './components/RevealOnScroll'
+import { openRaiseAnIssueModal } from './components/RaiseAnIssueForm'
 import { getNews, getLandingSectionSettings } from '@/lib/firebase/firestore'
 import type { LandingSectionKey, LandingSectionSettings, News } from '@/types'
 
 const quickLinks = [
   { label: 'Our Priorities', href: '/our-work' },
+  { label: 'Raise an Issue', href: '/raise-an-issue', modal: 'raise-issue' as const },
   { label: 'Events', href: '/public-hearings' },
   { label: 'Get Involved', href: '/membership-application' },
   { label: 'News', href: '/news' },
@@ -148,18 +150,34 @@ export default function Home() {
                 <ul className="divide-y divide-slate-200">
                   {quickLinks.map((item) => (
                     <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        className="group flex items-center justify-between gap-4 py-6 font-display text-2xl font-bold tracking-tight text-[#0a1628] transition hover:text-[#1456c4] sm:text-3xl"
-                      >
-                        <span>{item.label}</span>
-                        <span
-                          aria-hidden
-                          className="translate-x-0 text-2xl text-[#1456c4] transition duration-200 group-hover:translate-x-1 sm:text-3xl"
+                      {item.modal === 'raise-issue' ? (
+                        <button
+                          type="button"
+                          onClick={openRaiseAnIssueModal}
+                          className="group flex w-full items-center justify-between gap-4 py-6 text-left font-display text-2xl font-bold tracking-tight text-[#0a1628] transition hover:text-[#1456c4] sm:text-3xl"
                         >
-                          →
-                        </span>
-                      </Link>
+                          <span>{item.label}</span>
+                          <span
+                            aria-hidden
+                            className="translate-x-0 text-2xl text-[#1456c4] transition duration-200 group-hover:translate-x-1 sm:text-3xl"
+                          >
+                            →
+                          </span>
+                        </button>
+                      ) : (
+                        <Link
+                          href={item.href}
+                          className="group flex items-center justify-between gap-4 py-6 font-display text-2xl font-bold tracking-tight text-[#0a1628] transition hover:text-[#1456c4] sm:text-3xl"
+                        >
+                          <span>{item.label}</span>
+                          <span
+                            aria-hidden
+                            className="translate-x-0 text-2xl text-[#1456c4] transition duration-200 group-hover:translate-x-1 sm:text-3xl"
+                          >
+                            →
+                          </span>
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>

@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/news-monitor/run",
+      "schedule": "0 6 * * *"
+    }
+  ]
+}
