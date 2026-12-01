@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { BRAND } from '@/lib/brand'
 import { getBanners } from '@/lib/firebase/firestore'
+import HeroVolunteerForm from './HeroVolunteerForm'
 
 type HeroSlide = {
   id: string
@@ -185,7 +186,7 @@ export default function HeroSection() {
     <section
       ref={sectionRef}
       id="intro"
-      className="relative flex h-[100svh] min-h-[100svh] w-full items-center justify-start overflow-hidden bg-[#0a1628]"
+      className="relative flex min-h-[100svh] w-full items-center justify-start overflow-hidden bg-[#0a1628] lg:h-[100svh]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -213,8 +214,8 @@ export default function HeroSection() {
       <div className="absolute inset-0 bg-gradient-to-b from-[#0a1628]/70 via-[#0a1628]/25 to-[#0a1628]/80" />
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_0%,rgba(10,22,40,0.45)_100%)]" />
 
-      {/* Social icons — right rail */}
-      <div className="absolute right-3 top-1/2 z-20 -translate-y-1/2 animate-hero-fade sm:right-5 [animation-delay:700ms]">
+      {/* Social icons — left rail on large screens to leave room for the form */}
+      <div className="absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 animate-hero-fade lg:block [animation-delay:700ms]">
         <div className="flex flex-col gap-1.5 rounded-full border border-white/10 bg-black/40 p-1.5 shadow-xl backdrop-blur-md sm:gap-2 sm:p-2">
           {socials.map((social) => (
             <a
@@ -231,29 +232,35 @@ export default function HeroSection() {
         </div>
       </div>
 
-      <div className="relative z-10 w-full max-w-6xl px-5 pt-24 text-left sm:px-8 sm:pt-28 lg:px-10">
-        <h1 className="animate-hero-rise max-w-3xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-5xl md:text-6xl lg:text-7xl [animation-delay:180ms]">
-          Zimbabwe
-          <span className="block text-white/95">Moving Forward</span>
-        </h1>
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-center gap-8 px-5 pb-20 pt-24 sm:px-8 lg:flex-row lg:items-center lg:gap-10 lg:px-10 lg:pb-16 lg:pt-28">
+        <div className="animate-hero-rise flex-1 text-left [animation-delay:180ms]">
+          <h1 className="max-w-xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-5xl md:text-6xl">
+            Zimbabwe
+            <span className="block text-white/95">Moving Forward</span>
+          </h1>
 
-        <p className="animate-hero-rise mt-6 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg md:text-xl [animation-delay:320ms]">
-          Building inclusive politics rooted in honesty, trust, and integrity.
-        </p>
+          <p className="mt-5 max-w-md text-base leading-relaxed text-white/80 sm:text-lg">
+            Building inclusive politics rooted in honesty, trust, and integrity.
+          </p>
 
-        <div className="animate-hero-rise mt-9 flex flex-col items-start gap-3 sm:flex-row [animation-delay:460ms]">
-          <Link
-            href="/our-work"
-            className="inline-flex items-center justify-center rounded-full bg-[#2f6fed] px-8 py-3.5 text-sm font-semibold text-white shadow-[0_10px_30px_rgba(47,111,237,0.35)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] hover:shadow-[0_14px_34px_rgba(47,111,237,0.45)]"
-          >
-            Our Priorities
-          </Link>
-          <Link
-            href="/membership-application"
-            className="inline-flex items-center justify-center rounded-full border border-white/35 bg-white/5 px-8 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/10"
-          >
-            Get Involved
-          </Link>
+          <div className="mt-7 flex flex-col items-start gap-3 sm:flex-row">
+            <Link
+              href="/our-work"
+              className="inline-flex items-center justify-center rounded-full bg-[#2f6fed] px-7 py-3 text-sm font-semibold text-white shadow-[0_10px_30px_rgba(47,111,237,0.35)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb]"
+            >
+              Our Priorities
+            </Link>
+            <Link
+              href="/membership-application"
+              className="inline-flex items-center justify-center rounded-full border border-white/35 bg-white/5 px-7 py-3 text-sm font-semibold text-white backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/10"
+            >
+              Get Involved
+            </Link>
+          </div>
+        </div>
+
+        <div className="animate-hero-rise w-full max-w-md shrink-0 lg:max-w-[26rem] [animation-delay:320ms]">
+          <HeroVolunteerForm />
         </div>
       </div>
 
