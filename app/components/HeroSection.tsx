@@ -186,7 +186,7 @@ export default function HeroSection() {
     <section
       ref={sectionRef}
       id="intro"
-      className="relative flex min-h-[100svh] w-full items-center justify-start overflow-hidden bg-[#0a1628] lg:h-[100svh]"
+      className="relative flex min-h-[100svh] w-full items-center justify-start overflow-hidden bg-[#0a1628] md:h-[100svh]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
@@ -232,35 +232,37 @@ export default function HeroSection() {
         </div>
       </div>
 
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-center gap-8 px-5 pb-20 pt-24 sm:px-8 lg:flex-row lg:items-center lg:gap-10 lg:px-10 lg:pb-16 lg:pt-28">
-        <div className="animate-hero-rise flex-1 text-left [animation-delay:180ms]">
-          <h1 className="max-w-xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-5xl md:text-6xl">
+      <div className="relative z-10 mx-auto flex h-full w-full max-w-6xl flex-col justify-center gap-5 px-5 pb-16 pt-20 sm:px-8 md:flex-row md:items-center md:gap-6 md:pb-10 md:pt-20 lg:gap-10 lg:px-10 lg:pb-16 lg:pt-28">
+        <div className="animate-hero-rise min-w-0 flex-1 text-left [animation-delay:180ms]">
+          <h1 className="max-w-xl font-display text-3xl font-bold leading-[1.05] tracking-tight text-white sm:text-4xl md:text-[2.35rem] lg:text-6xl">
             Zimbabwe
             <span className="block text-white/95">Moving Forward</span>
           </h1>
 
-          <p className="mt-5 max-w-md text-base leading-relaxed text-white/80 sm:text-lg">
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-white/80 md:mt-4 md:text-[0.95rem] lg:mt-5 lg:text-lg">
             Building inclusive politics rooted in honesty, trust, and integrity.
           </p>
 
-          <div className="mt-7 flex flex-col items-start gap-3 sm:flex-row">
+          <div className="mt-5 flex flex-col items-start gap-3 sm:flex-row md:mt-5 lg:mt-7">
             <Link
               href="/our-work"
-              className="inline-flex items-center justify-center rounded-full bg-[#2f6fed] px-7 py-3 text-sm font-semibold text-white shadow-[0_10px_30px_rgba(47,111,237,0.35)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb]"
+              className="inline-flex items-center justify-center rounded-full bg-[#2f6fed] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_10px_30px_rgba(47,111,237,0.35)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#2563eb] lg:px-7 lg:py-3"
             >
               Our Priorities
             </Link>
             <Link
               href="/membership-application"
-              className="inline-flex items-center justify-center rounded-full border border-white/35 bg-white/5 px-7 py-3 text-sm font-semibold text-white backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/10"
+              className="inline-flex items-center justify-center rounded-full border border-white/35 bg-white/5 px-6 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition duration-200 hover:-translate-y-0.5 hover:border-white/60 hover:bg-white/10 lg:px-7 lg:py-3"
             >
               Get Involved
             </Link>
           </div>
         </div>
 
-        <div className="animate-hero-rise w-full max-w-md shrink-0 lg:max-w-[26rem] [animation-delay:320ms]">
-          <HeroVolunteerForm />
+        <div className="animate-hero-rise w-full max-w-md shrink-0 self-center md:max-w-[22rem] md:self-auto lg:max-w-[26rem] [animation-delay:320ms]">
+          <div className="md:max-h-[calc(100svh-7.5rem)] md:overflow-y-auto md:overscroll-contain lg:max-h-none lg:overflow-visible">
+            <HeroVolunteerForm />
+          </div>
         </div>
       </div>
 
