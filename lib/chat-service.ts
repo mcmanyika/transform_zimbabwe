@@ -1,4 +1,5 @@
-import OpenAI from 'openai'
+import type OpenAI from 'openai'
+import { getOpenAIClient } from '@/lib/openai-client'
 
 // System prompt for the chatbot
 const SYSTEM_PROMPT = `You are the official assistant for Transform Zimbabwe (TZ), a values-driven political party in Zimbabwe.
@@ -38,20 +39,6 @@ interface ChatResponse {
   success: boolean
   response?: string
   error?: string
-}
-
-let openaiClient: OpenAI | null = null
-
-function getOpenAIClient(): OpenAI {
-  if (!openaiClient) {
-    if (!process.env.OPENAI_API_KEY) {
-      throw new Error('OpenAI API key not configured')
-    }
-    openaiClient = new OpenAI({
-      apiKey: process.env.OPENAI_API_KEY,
-    })
-  }
-  return openaiClient
 }
 
 /**

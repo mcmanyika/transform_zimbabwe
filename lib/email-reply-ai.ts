@@ -1,4 +1,4 @@
-import OpenAI from 'openai'
+import { getOpenAIClient } from '@/lib/openai-client'
 
 export interface GenerateEmailReplyInput {
   fromEmail: string
@@ -34,18 +34,6 @@ Content rules:
 - Do not invent facts, promises, dates, or legal advice.
 - If something is unclear, ask one brief question as yourself.
 - Output valid HTML using only <p> tags (no markdown).`
-}
-
-let openaiClient: OpenAI | null = null
-
-function getOpenAIClient(): OpenAI {
-  if (!openaiClient) {
-    if (!process.env.OPENAI_API_KEY) {
-      throw new Error('OpenAI API key not configured')
-    }
-    openaiClient = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-  }
-  return openaiClient
 }
 
 function buildUserPrompt(input: GenerateEmailReplyInput): string {

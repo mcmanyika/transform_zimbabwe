@@ -1,5 +1,5 @@
-import OpenAI from 'openai'
 import { z } from 'zod'
+import { getOpenAIClient } from '@/lib/openai-client'
 import type { NewsCategory } from '@/types'
 
 export type ArticleTone = 'statement' | 'update' | 'op-ed' | 'event'
@@ -21,18 +21,6 @@ export type GenerateArticleInput = {
   length: ArticleLength
   keyFacts?: string
   notes?: string
-}
-
-let openaiClient: OpenAI | null = null
-
-function getOpenAIClient(): OpenAI {
-  if (!openaiClient) {
-    if (!process.env.OPENAI_API_KEY) {
-      throw new Error('OpenAI API key not configured')
-    }
-    openaiClient = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-  }
-  return openaiClient
 }
 
 function lengthGuidance(length: ArticleLength): string {
@@ -130,6 +118,12 @@ ${(input.notes || '').trim() || '(none)'}`
     console.error('generateArticleDraft failed:', error)
     if (error?.name === 'ZodError') {
       return { success: false, error: 'AI draft failed validation — try again with clearer facts.' }
+    }
+    if (error?.status === 401 || error?.code === 'invalid_api_key') {
+      return {
+        success: false,
+        error: 'OpenAI rejected the API key. Check OPENAI_API_KEY in .env.local (and that no shell export overrides it).',
+      }
     }
     return { success: false, error: error?.message || 'Failed to generate article draft' }
   }

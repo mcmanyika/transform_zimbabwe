@@ -1,5 +1,5 @@
-import OpenAI from 'openai'
 import { z } from 'zod'
+import { getOpenAIClient } from '@/lib/openai-client'
 import { ISSUE_CATEGORIES } from './constants'
 
 const classificationSchema = z.object({
@@ -29,18 +29,6 @@ const classificationSchema = z.object({
 })
 
 export type ArticleClassification = z.infer<typeof classificationSchema>
-
-let openaiClient: OpenAI | null = null
-
-function getOpenAIClient(): OpenAI {
-  if (!openaiClient) {
-    if (!process.env.OPENAI_API_KEY) {
-      throw new Error('OpenAI API key not configured')
-    }
-    openaiClient = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-  }
-  return openaiClient
-}
 
 const SYSTEM_PROMPT = `You classify Zimbabwean news articles for a civic "Raise an Issue" news monitor.
 
