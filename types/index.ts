@@ -397,6 +397,8 @@ export type NotificationType =
   | 'new_article'
   | 'new_petition'
   | 'purchase_status_update'
+  | 'ops_reminder'
+  | 'ops_triage'
 
 export type NotificationAudience = 'admin' | 'all' | 'user'
 
@@ -689,7 +691,71 @@ export interface TwitterEmbedPost {
 }
 
 // Email Drafts
-export type EmailDraftContext = 'volunteer' | 'membership' | 'contact'
+export type EmailDraftContext =
+  | 'volunteer'
+  | 'membership'
+  | 'contact'
+  | 'party'
+  | 'petition'
+  | 'incident'
+  | 'raise_issue'
+
+// ─── Admin Ops Desk Bots ─────────────────────────────────────────────────────
+
+export type OpsDeskId =
+  | 'civic'
+  | 'membership'
+  | 'volunteer'
+  | 'comms'
+  | 'campaign'
+  | 'party'
+  | 'content'
+
+export type OpsItemKind =
+  | 'triage'
+  | 'reminder'
+  | 'draft'
+
+export interface OpsQueueItem {
+  id: string
+  desk: OpsDeskId
+  kind: OpsItemKind
+  title: string
+  summary: string
+  status?: string
+  ageDays: number
+  suggestedAction: string
+  href: string
+  canDraft: boolean
+  createdAt?: string | null
+  meta?: Record<string, string | number | boolean | null>
+}
+
+export interface OpsDeskSummary {
+  desk: OpsDeskId
+  label: string
+  triageCount: number
+  reminderCount: number
+}
+
+export interface OpsReminderLog {
+  id: string
+  desk: OpsDeskId
+  refId: string
+  kind: string
+  title: string
+  link: string
+  createdAt: Timestamp | Date
+}
+
+export interface OpsSnooze {
+  id: string
+  desk: OpsDeskId
+  refId: string
+  until: Timestamp | Date
+  createdBy: string
+  createdAt: Timestamp | Date
+}
 
 export interface EmailDraft {
   id: string

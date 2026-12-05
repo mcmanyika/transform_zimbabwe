@@ -3,6 +3,10 @@
     {
       "path": "/api/news-monitor/run",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/admin/ops/run",
+      "schedule": "30 6 * * *"
     }
   ]
 }

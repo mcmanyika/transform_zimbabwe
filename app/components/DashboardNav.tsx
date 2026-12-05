@@ -262,6 +262,7 @@ function IconArrowDownTray({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 const adminManageItems: NavItem[] = [
+  { href: '/dashboard/admin/ops', label: 'Ops Desk', icon: <IconClipboard />, description: 'Triage, drafts & reminders' },
   { href: '/dashboard/admin/users', label: 'Users', icon: <IconUsers />, description: 'User accounts & roles' },
   { href: '/dashboard/admin/membership-applications', label: 'Applications', icon: <IconIdentification />, description: 'Membership applications' },
   { href: '/dashboard/admin/membership-cards', label: 'Cards', icon: <IconCreditCard />, description: 'All membership cards' },
@@ -402,9 +403,9 @@ export default function DashboardNav({ breadcrumbLabel }: DashboardNavProps) {
 
           <div className="absolute left-0 right-0 border-b bg-white shadow-xl animate-in slide-in-from-top-2 duration-200 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain">
             <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6">
-              <div className="grid gap-6 md:grid-cols-4">
+              <div className={`grid gap-6 ${isAdmin ? 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5' : 'md:grid-cols-4'}`}>
 
-                {/* ===== ADMIN LAYOUT: Account | Content | Manage pt1 | Manage pt2 ===== */}
+                {/* ===== ADMIN LAYOUT: Account | Content×2 | Manage×2 ===== */}
                 {isAdmin ? (
                   <>
                     {/* Col 1 — My Account */}
@@ -431,7 +432,7 @@ export default function DashboardNav({ breadcrumbLabel }: DashboardNavProps) {
                       </div>
                     </div>
 
-                    {/* Col 2 — Content */}
+                    {/* Col 2 — Content (first half) */}
                     <div>
                       <h3 className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                         <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -440,7 +441,7 @@ export default function DashboardNav({ breadcrumbLabel }: DashboardNavProps) {
                         Content
                       </h3>
                       <div className="space-y-0.5">
-                        {filteredContentItems.map((item) => {
+                        {filteredContentItems.slice(0, Math.ceil(filteredContentItems.length / 2)).map((item) => {
                           const isActive = pathname === item.href
                           return (
                             <Link key={item.href} href={item.href} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all ${isActive ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-50'}`}>
@@ -455,7 +456,26 @@ export default function DashboardNav({ breadcrumbLabel }: DashboardNavProps) {
                       </div>
                     </div>
 
-                    {/* Col 3 — Management (first half) */}
+                    {/* Col 3 — Content (second half) */}
+                    <div>
+                      <div className="mb-3 h-[18px]" />
+                      <div className="space-y-0.5">
+                        {filteredContentItems.slice(Math.ceil(filteredContentItems.length / 2)).map((item) => {
+                          const isActive = pathname === item.href
+                          return (
+                            <Link key={item.href} href={item.href} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 transition-all ${isActive ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-50'}`}>
+                              <span className={`shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`}>{item.icon}</span>
+                              <div className="min-w-0">
+                                <p className={`text-sm font-medium ${isActive ? 'text-white' : ''}`}>{item.label}</p>
+                                <p className={`text-[11px] ${isActive ? 'text-slate-300' : 'text-slate-400'}`}>{item.description}</p>
+                              </div>
+                            </Link>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Col 4 — Management (first half) */}
                     <div>
                       <h3 className="mb-3 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                         <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -480,9 +500,8 @@ export default function DashboardNav({ breadcrumbLabel }: DashboardNavProps) {
                       </div>
                     </div>
 
-                    {/* Col 4 — Management (second half) + Back to Site */}
+                    {/* Col 5 — Management (second half) + Back to Site */}
                     <div>
-                      {/* Spacer to align with heading in col 3 */}
                       <div className="mb-3 h-[18px]" />
                       <div className="space-y-0.5">
                         {filteredManageItems.slice(Math.ceil(filteredManageItems.length / 2)).map((item) => {
@@ -498,7 +517,6 @@ export default function DashboardNav({ breadcrumbLabel }: DashboardNavProps) {
                           )
                         })}
                       </div>
-                      {/* Quick link back to site */}
                       <div className="mt-4 pt-4 border-t border-slate-100">
                         <Link href="/" className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-colors">
                           <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">

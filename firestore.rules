@@ -644,6 +644,18 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Admin Ops Desk reminder logs (written via Admin SDK; client read for admins)
+    match /opsReminderLogs/{logId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Admin Ops Desk snoozes
+    match /opsSnoozes/{snoozeId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
     // Youth Profiles collection
     match /youthProfiles/{userId} {
       // Users can read and write their own youth profile
