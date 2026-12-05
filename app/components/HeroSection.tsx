@@ -13,7 +13,6 @@ type HeroSlide = {
 }
 
 const FALLBACK_BANNERS: HeroSlide[] = [
-  { id: 'banner_3', src: '/images/banner_3.png', alt: 'Transform Zimbabwe banner 3' },
   { id: 'banner_2', src: '/images/banner_2.png', alt: 'Transform Zimbabwe banner 2' },
 ]
 
@@ -101,14 +100,10 @@ export default function HeroSection() {
       try {
         const active = await getBanners(true)
         if (cancelled) return
-        const filtered = active
-          .filter((banner) => !banner.imageUrl.includes('banner_1'))
-          .sort((a, b) => {
-            const aFirst = a.imageUrl.includes('banner_3') ? 0 : 1
-            const bFirst = b.imageUrl.includes('banner_3') ? 0 : 1
-            if (aFirst !== bFirst) return aFirst - bFirst
-            return a.order - b.order
-          })
+        const filtered = active.filter(
+          (banner) =>
+            !banner.imageUrl.includes('banner_1') && !banner.imageUrl.includes('banner_3')
+        )
         if (filtered.length === 0) return
         setSlides(
           filtered.map((banner, i) => ({
@@ -238,10 +233,6 @@ export default function HeroSection() {
             Zimbabwe
             <span className="block text-white/95">Moving Forward</span>
           </h1>
-
-          <p className="mt-3 max-w-md text-sm leading-relaxed text-white/80 md:mt-4 md:text-[0.95rem] lg:mt-5 lg:text-lg">
-            Building inclusive politics rooted in honesty, trust, and integrity.
-          </p>
 
           <div className="mt-5 flex flex-col items-start gap-3 sm:flex-row md:mt-5 lg:mt-7">
             <Link

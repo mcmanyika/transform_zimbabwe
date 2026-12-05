@@ -67,8 +67,7 @@ function BannerManagement() {
   const [importingDefaults, setImportingDefaults] = useState(false)
 
   const DEFAULT_BANNERS = [
-    { imageUrl: '/images/banner_3.png', title: 'Banner 3', order: 0 },
-    { imageUrl: '/images/banner_2.png', title: 'Banner 2', order: 1 },
+    { imageUrl: '/images/banner_2.png', title: 'Banner 2', order: 0 },
   ] as const
 
   useEffect(() => {
